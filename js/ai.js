@@ -184,6 +184,19 @@ window.AI = (function () {
       r.feelings = Array.isArray(r.feelings) ? r.feelings.slice(0, 3) : [];
       return r;
     },
+    // 孩子回答「想一想」之後，轉轉再回一句
+    async sceneFollow(kid, step, choice, think, answer, sillyCount) {
+      const system = '你是「' + NAME + '」，一個圓圓的小羅盤，陪 6 到 9 歲的小朋友（他叫 ' + kid.name + '）玩情境卡。孩子剛做了選擇，你問了他一個「想一想」的問題，現在他回答了。\n' +
+        core('kid') + '\n\n' + KID_STYLE +
+        '"reply"：用 1 到 2 句短短的話回應他的回答（總共 40 字以內）。先接住他說的（具體提到他說的內容），再輕輕補一個小想法或鼓勵。不要再問問題，讓這一題溫暖地結束。不要說教，不要判斷對錯。\n\n' +
+        KID_SAFETY + sillyRule(sillyCount) +
+        '只輸出 JSON：{"level":"normal|concern|urgent","silly":true或false,"reply":"","summary":"一句話告訴家長（繁體中文）","parent_tip":"給家長的開口建議（繁體中文，只有 level 不是 normal 時才需要）"}';
+      const msg = '情境：' + step.story + '\n問題：' + step.question + '\n孩子的選擇：' + choice + '\n你問他：' + think + '\n孩子回答：' + answer;
+      const r = await call(system, [{ role: 'user', content: msg }]);
+      if (localUrgent(answer)) { r.level = 'urgent'; r.silly = false; }
+      r.reply = pickText(r);
+      return r;
+    },
     async summary(kind, kid, history) {
       const h = history.concat([{ role: 'user', content: '請幫我整理一下剛才想到的。' }]);
       const r = await call(summarySystem(kind, kid), h);

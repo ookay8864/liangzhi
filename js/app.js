@@ -342,6 +342,7 @@
     if (!s) return go(isKid ? '/kid/' + kid.id + '/scenes' : '/adult/scenes');
     const base = isKid ? '/kid/' + kid.id : '/adult';
     let step = 0, earned = 0, sillyCount = 0, record = null;
+    const follows = {};
     const picks = []; const awarded = {};
     const L = ['A', 'B', 'C'];
 
@@ -417,21 +418,50 @@
       if (!isKid && r.level === 'urgent') html += '<div class="notice urgent"><b>你的安全最重要。</b>' + hotlinesHtml() + '</div>';
       if (isKid && sillyCount >= 3) {
         html += '<div class="result center">' + esc(NAME) + '有點累了，我們休息一下，下次再一起玩吧！<div style="margin-top:12px"><button class="btn" data-go="/kid/' + kid.id + '">回到首頁</button></div></div>';
+      } else if (isKid) {
+        // 先讓孩子回答「想一想」，轉轉再回一句，然後才出現「完成／下一關」
+        html += '<div id="follow" class="follow"><div class="follow-lab">💭 你覺得呢？跟' + esc(NAME) + '說說看</div><div id="followIn"></div><button class="link-btn" id="skipFollow">先不說了 ›</button></div><div id="followRes"></div>' +
+          '<div class="two-btn" id="navBtns" style="display:none"><button class="btn ghost" id="retry">試試別的選擇</button><button class="btn" id="next">' + (last ? '完成' : '下一關') + '</button></div>';
       } else {
         html += '<div class="two-btn"><button class="btn ghost" id="retry">試試別的選擇</button><button class="btn" id="next">' + (last ? '完成' : '下一關') + '</button></div>';
       }
       const res = document.getElementById('res'); res.innerHTML = html;
       res.scrollIntoView({ behavior: 'smooth', block: 'start' });
       const rt = document.getElementById('retry'), nx = document.getElementById('next');
-      if (rt) rt.onclick = () => { picks.pop(); draw(); };
+      if (rt) rt.onclick = () => { picks.pop(); delete follows[step]; draw(); };
+      if (document.getElementById('follow')) setupFollow(r);
       if (nx) nx.onclick = () => { if (last) finish(); else { step++; draw(); } };
+    }
+
+    function setupFollow(r0) {
+      const st = s.steps[step], wrap = document.getElementById('follow'), out = document.getElementById('followRes');
+      const showNav = () => { const n = document.getElementById('navBtns'); if (n) n.style.display = ''; };
+      document.getElementById('skipFollow').onclick = () => { wrap.remove(); showNav(); document.getElementById('navBtns').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+      const inBox = document.getElementById('followIn');
+      inBox.innerHTML = composerHtml('我覺得…');
+      bindComposer(inBox, async text => {
+        wrap.innerHTML = '<div class="msg-user" style="margin:4px 0 0 auto;width:fit-content">' + esc(text) + '</div>';
+        out.innerHTML = '<div class="thinking-row">' + buddy(40, true) + '<span class="typing">' + esc(NAME) + '想一想</span></div>';
+        try {
+          const r = await AI.sceneFollow(kid, st, picks[picks.length - 1] || '', r0.think || '', text, sillyCount);
+          if (r.silly) sillyCount++; else sillyCount = 0;
+          follows[step] = text;
+          if (r.level && r.level !== 'normal') record = saveKidRecord(kid, record, text, r, { summary: r.summary || '在情境「' + s.title + '」說了自己的想法' });
+          out.innerHTML = '<div class="buddy" style="margin-top:10px">' + buddy(40) + '<div class="msg-ai" style="flex:1"><div class="body"><p>' + esc(r.reply || '謝謝你跟我說！') + '</p></div><div class="foot">' + speakBtn(r.reply || '') + '</div></div></div>' +
+            (r.level === 'urgent' ? '<div class="notice urgent">這件事很重要。要不要現在就去找爸爸媽媽說？<div style="margin-top:8px"><button class="btn danger" data-go="/kid/' + kid.id + '/help">找爸爸媽媽幫忙</button></div></div>' : '');
+        } catch (err) {
+          out.innerHTML = '<div class="notice">' + esc(AI.errorText(err)) + '</div>';
+        }
+        showNav();
+        document.getElementById('navBtns').scrollIntoView({ behavior: 'smooth', block: 'end' });
+      });
     }
 
     function finish() {
       if (isKid) {
         Store.markPlayed(kid.id, s.id);
         const sticker = Store.addSticker(kid.id, 'normal');
-        Store.saveRecord({ id: Store.uid(), type: 'kid-scene', kidId: kid.id, kidName: kid.name, time: Date.now(), level: 'normal', summary: '玩了情境「' + s.title + '」', picks });
+        Store.saveRecord({ id: Store.uid(), type: 'kid-scene', kidId: kid.id, kidName: kid.name, time: Date.now(), level: 'normal', summary: '玩了情境「' + s.title + '」', picks: picks.map((p, i) => p + (follows[i] ? '（想一想：' + follows[i] + '）' : '')) });
         render(top('', base + '/scenes', starPill(kid)) +
           '<div class="screen center"><div class="sticker-big pop">' + sticker + '</div>' +
           '<h2 style="margin:8px 0">完成了！</h2><p class="muted">你得到一張新貼紙' + (earned ? '和 ' + earned + ' 顆星' : '') + '。<br>會為別人著想的你，好棒！</p>' +
