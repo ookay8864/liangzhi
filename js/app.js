@@ -377,7 +377,7 @@
 
     function openOwn(st) {
       const box = document.getElementById('ownBox');
-      box.innerHTML = '<div class="own-box"><div class="small muted" style="margin-bottom:6px">寫下你會怎麼做，或按麥克風說出來</div>' +
+      box.innerHTML = '<div class="own-box"><div class="small muted" style="margin-bottom:6px">寫下你會怎麼做，或用鍵盤的 🎤 說出來</div>' +
         composerHtml(isKid ? '我會…' : '寫下你的做法…') + '</div>';
       const c = bindComposer(box, async text => {
         if (app.querySelector('.opt.picked')) return;
@@ -483,7 +483,7 @@
     draw();
   }
 
-  // ---------- 輸入框（打字＋麥克風） ----------
+  // ---------- 輸入框（打字；語音用 iPhone 鍵盤聽寫） ----------
   function composerHtml(ph, topHtml) {
     const tip = Store.get('tipDictation', false) ? '' :
       '<div class="tip">小技巧：也可以用鍵盤右下角的 🎤 聽寫，比較準，可以一次說很長。<button class="tip-x">知道了</button></div>';
@@ -678,7 +678,7 @@
       const results = await Promise.all(selected.map(v => gen(idx, v)));
       busy = false;
       const main = results.find(r => r && !r.error);
-      if (main) comp.inp.setAttribute('placeholder', Lang.conv(isKid ? '還想說什麼嗎？寫下來或按麥克風' : '繼續說說你的想法…'));
+      if (main) comp.inp.setAttribute('placeholder', Lang.conv(isKid ? '還想說什麼嗎？寫下來或用鍵盤的 🎤 說' : '繼續說說你的想法…'));
       if (main && !isKid && saved) keep();
       closed = !!(main && main.closing);
       if (main && isKid && main.closing && !main.silly) { giveStars(kid, 1); palHappy(kid, '謝謝你跟我說！'); }
