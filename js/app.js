@@ -1002,7 +1002,9 @@
     };
     document.getElementById('sumNow').onclick = async () => {
       collect(); const ok = await Notify.dailyIfDue(true);
-      toast(ok ? '已送出今日小結' : '目前沒有新的紀錄要傳送');
+      if (ok) return toast('已送出今日小結');
+      const any = Store.records().some(r => r.type && r.type.indexOf('kid') === 0);
+      modal('目前沒有新的紀錄要傳送', any ? '這支手機上的孩子紀錄都已經通知過了。' : '孩子的紀錄只存在孩子用的那支手機上。請在孩子的手機打開「家長專區 → 設定」，再按一次「現在傳送今日小結」。', [{ label: '知道了', cls: 'accent' }]);
     };
     document.getElementById('chpw').onclick = () => parentSetup();
     document.getElementById('wipe').onclick = () => {

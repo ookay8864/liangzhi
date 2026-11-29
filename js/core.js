@@ -303,12 +303,15 @@ window.Notify = (function () {
       const s = Store.settings();
       if (!s.webhook || !s.notifyOn) return false;
       const now = new Date(); const today = now.toDateString();
-      if (!force && (now.getHours() < s.summaryHour || Store.get('lastSummary', '') === today)) return false;
-      const pending = Store.records().filter(r => r.type === 'kid-talk' && !r.notified && !r.inSummary);
-      if (!pending.length) { if (!force) Store.set('lastSummary', today); return false; }
+      const pending = Store.records().filter(r => (r.type === 'kid-talk' || r.type === 'kid-scene') && !r.notified && !r.inSummary);
+      // 前一天漏送的紀錄：隔天第一次打開就補送，不用等到設定時間
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const overdue = pending.some(r => r.time < start);
+      if (!force && !overdue && (now.getHours() < s.summaryHour || Store.get('lastSummary', '') === today)) return false;
+      if (!pending.length) { if (!force && now.getHours() >= s.summaryHour) Store.set('lastSummary', today); return false; }
       const counts = {};
       pending.forEach(r => { counts[r.kidName] = (counts[r.kidName] || 0) + 1; });
-      let msg = '**今日小結**\n> ' + Object.keys(counts).map(n => n + ' ' + counts[n] + ' 則').join('，') + '\n';
+      let msg = '**' + (overdue ? '小結（含之前漏送的）' : '今日小結') + '**\n> ' + Object.keys(counts).map(n => n + ' ' + counts[n] + ' 則').join('，') + '\n';
       const msgs = [];
       for (const r of pending) {
         const link = await linkFor(r);
