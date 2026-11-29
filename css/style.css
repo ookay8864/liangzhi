@@ -430,3 +430,8 @@ body:not(.has-help) .pal-layer { bottom: calc(10px + var(--safe-b)); }
 @keyframes palFlipF { 0% { transform: none; } 20% { transform: translateY(4px) scaleY(.9); } 60% { transform: translateY(-44px) rotate(-240deg); } 90% { transform: translateY(0) rotate(-360deg); } 100% { transform: rotate(-360deg); } }
 @keyframes palFlipB { 0% { transform: none; } 20% { transform: translateY(4px) scaleY(.9); } 60% { transform: translateY(-44px) rotate(240deg); } 90% { transform: translateY(0) rotate(360deg); } 100% { transform: rotate(360deg); } }
 .seg4 button { font-size: 14px; padding-left: 4px; padding-right: 4px; }
+
+details.rec-open { display: block; text-align: left; }
+details.rec-open summary { list-style: none; cursor: pointer; }
+details.rec-open summary::-webkit-details-marker { display: none; }
+details.rec-open[open] { border-color: var(--accent); }

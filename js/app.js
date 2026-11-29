@@ -1031,8 +1031,35 @@
           (d.tip ? '<div class="notice privacy" style="margin-top:14px"><b>怎麼開口：</b>' + esc(d.tip) + '</div>' : '') +
           '<p class="small muted" style="margin-top:20px">完整對話在孩子用的手機上，可以在那邊的家長專區查看。</p></div>');
     };
+    // 一次看全部：列表跟孩子手機上的家長專區一樣，並自動存到這支手機
+    const showBatch = list => {
+      const recs = list.map(o => ({ id: o.i, type: o.y, kidId: o.k, kidName: o.n, time: o.t, level: o.l, summary: o.s || '', parentTip: o.p || '', kidText: o.x || '', picks: o.c, notified: true, inSummary: true, imported: true }));
+      const have = new Set(Store.records().map(r => r.id));
+      let added = 0;
+      recs.slice().sort((a, b) => a.time - b.time).forEach(r => { if (r.id && !have.has(r.id)) { Store.saveRecord(r); added++; } });
+      const names = [...new Set(recs.map(r => r.kidName))];
+      let tab = names[0];
+      const draw = () => {
+        const list2 = recs.filter(r => r.kidName === tab).sort((a, b) => b.time - a.time);
+        render(top('孩子的紀錄', '/') +
+          '<div class="screen"><div class="notice privacy"><b>這是孩子的真心話。</b>請不要直接拿著紀錄去問他，也不要轉告別人。用自然的方式關心，他才會願意繼續說。</div>' +
+          (names.length > 1 ? '<div class="seg">' + names.map(n => '<button class="' + (n === tab ? 'on' : '') + '" data-tab="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div>' : '') +
+          '<div class="small muted" style="margin:-4px 0 10px">共 ' + list2.length + ' 則' + (added ? ' · 已存到這支手機，之後在「家長專區」也看得到' : ' · 這支手機已經存過了') + '</div>' +
+          list2.map((r, i) => '<details class="rec rec-open"><summary><div class="row"><span>' + timeStr(r.time) + '</span><span class="badge ' + (r.level || 'normal') + '">' +
+            (r.type === 'kid-scene' ? '情境練習' : r.type === 'kid-help' ? '找你幫忙' : levelName[r.level] || '紀錄') + '</span></div>' +
+            '<div class="sum">' + esc(r.summary || (r.kidText || '').slice(0, 40) || '（沒有內容）') + '</div></summary>' +
+            (r.parentTip ? '<div class="notice privacy" style="margin-top:10px"><b>怎麼開口：</b>' + esc(r.parentTip) + '</div>' : '') +
+            (r.picks ? '<div class="label">孩子的選擇</div><div class="small">' + r.picks.map(esc).join('<br>') + '</div>' : '') +
+            (r.kidText ? '<div class="label">孩子說的話</div><div class="small" style="white-space:pre-wrap">' + esc(r.kidText) + '</div>' : '') +
+            '</details>').join('') +
+          '<p class="small muted" style="margin-top:16px">點一則可以展開看詳細。完整的對話內容在孩子用的手機上。</p>' +
+          '<button class="btn" data-go="/parent">到家長專區</button></div>');
+        app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; draw(); });
+      };
+      draw();
+    };
     pinPad('查看紀錄', async v => {
-      try { const d = await Secure.open(token, v); showIt(d); return true; } catch (e) { return false; }
+      try { const d = await Secure.open(token, v); if (d.batch) showBatch(d.batch); else showIt(d); return true; } catch (e) { return false; }
     }, null, true);
   }
 

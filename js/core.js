@@ -312,6 +312,20 @@ window.Notify = (function () {
     if (!token) return null;
     return location.origin + location.pathname + '#/view?d=' + token;
   }
+  // 打包成一份精簡紀錄，放進「一次看全部」的連結
+  function pack(r) {
+    const o = { i: r.id, y: r.type, k: r.kidId, n: r.kidName, t: r.time, l: r.level || 'normal' };
+    if (r.summary) o.s = r.summary;
+    if (r.parentTip) o.p = r.parentTip;
+    const said = r.messages ? r.messages.filter(m => m.role === 'user').map(m => m.text).join('\n') : (r.kidText || '');
+    if (said) o.x = said.slice(0, 160);
+    if (r.picks) o.c = r.picks.slice(0, 4).map(x => String(x).slice(0, 40));
+    return o;
+  }
+  async function batchLink(list) {
+    const token = await Secure.seal({ batch: list.map(pack) });
+    return token ? location.origin + location.pathname + '#/view?d=' + token : null;
+  }
   function timeStr(t) {
     const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
   }
@@ -340,17 +354,27 @@ window.Notify = (function () {
       const overdue = pending.some(r => r.time < start);
       if (!force && !overdue && (now.getHours() < s.summaryHour || Store.get('lastSummary', '') === today)) return false;
       if (!pending.length) { if (!force && now.getHours() >= s.summaryHour) Store.set('lastSummary', today); return false; }
-      const counts = {};
-      pending.forEach(r => { counts[r.kidName] = (counts[r.kidName] || 0) + 1; });
-      let msg = '**' + (overdue ? '小結（含之前漏送的）' : '今日小結') + '**\n> ' + Object.keys(counts).map(n => n + ' ' + counts[n] + ' 則').join('，') + '\n';
-      const msgs = [];
+      // 盡量把所有紀錄放進同一個連結；太長才分成幾份
+      const title = overdue ? '小結（含之前漏送的）' : '今日小結';
+      const build = async (list) => {
+        const counts = {};
+        list.forEach(r => { counts[r.kidName] = (counts[r.kidName] || 0) + 1; });
+        const link = await batchLink(list);
+        return '**' + title + '**\n> ' + Object.keys(counts).map(n => n + ' ' + counts[n] + ' 則').join('，') +
+          '\n\n[📖 點這裡一次看全部（需要家長密碼）](' + link + ')';
+      };
+      const groups = []; let cur = [];
       for (const r of pending) {
-        const link = await linkFor(r);
-        const line = '\n- ' + r.kidName + ' ' + timeStr(r.time) + (link ? ' [查看](' + link + ')' : '');
-        if (bytes(msg + line) > LIMIT) { msgs.push(msg); msg = '**今日小結（續）**\n'; }
-        msg += line;
+        const tryList = cur.concat([r]);
+        if (cur.length && bytes(await build(tryList)) > LIMIT) { groups.push(cur); cur = [r]; } else cur = tryList;
       }
-      msgs.push(msg);
+      if (cur.length) groups.push(cur);
+      const msgs = [];
+      for (let g = 0; g < groups.length; g++) {
+        let m = await build(groups[g]);
+        if (groups.length > 1) m = m.replace('**' + title + '**', '**' + title + '（第 ' + (g + 1) + '/' + groups.length + ' 份）**');
+        msgs.push(m);
+      }
       let ok = true;
       for (const m of msgs) ok = (await post(m)) && ok;
       if (ok) {
