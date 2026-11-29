@@ -22,7 +22,7 @@ window.Store = (function () {
     kid(id) { return this.kids().find(k => k.id === id); },
     settings() {
       return Object.assign({ apiKey: '', webhook: '', summaryHour: CONFIG.summaryHour, notifyOn: true,
-        kidScript: 'hans', adultScript: 'hant', deviceMode: 'normal' }, get('settings', {}));
+        kidScript: 'hans', adultScript: 'hant', deviceMode: 'normal', speechRate: 1, voiceName: '' }, get('settings', {}));
     },
     saveSettings(s) { set('settings', s); },
     records() { return get('records', []); },
@@ -215,27 +215,58 @@ window.Secure = (function () {
 
 // ---------- 語音：只有按了才念，絕不自動播放 ----------
 window.Voice = (function () {
-  let current = null;
+  let current = null, queue = [], token = 0;
+  function zhVoices() { return 'speechSynthesis' in window ? speechSynthesis.getVoices().filter(v => /^zh|^cmn|^yue/i.test(v.lang)) : []; }
+  function score(v) {
+    let n = 0; const L = v.lang.replace('_', '-');
+    if (/zh-TW|zh-Hant/i.test(L)) n += 100;          // 台灣口音優先
+    if (/premium|enhanced|增強|高品質|natural/i.test(v.name)) n += 50; // 增強版比較順
+    if (/meijia|美佳/i.test(v.name)) n += 20;
+    if (/zh-CN/i.test(L)) n += 10;
+    if (/yue|HK/i.test(L)) n -= 30;
+    return n;
+  }
   function pickVoice() {
-    const vs = speechSynthesis.getVoices();
-    const L = Lang.speechLang();
-    return vs.find(v => v.lang === L) || vs.find(v => v.lang.replace('_', '-') === L) || vs.find(v => /^zh/i.test(v.lang)) || null;
+    const vs = zhVoices(), want = Store.settings().voiceName;
+    if (want) { const v = vs.find(v => v.name === want); if (v) return v; }
+    return vs.sort((a, b) => score(b) - score(a))[0] || null;
+  }
+  // 拆成一句一句念，iPhone 念長段落比較不會卡
+  function chunks(text) {
+    const parts = text.replace(/\s*\n+\s*/g, '。').match(/[^。！？!?；;]+[。！？!?；;]*/g) || [text];
+    const out = []; let buf = '';
+    parts.forEach(p => { if ((buf + p).length > 60 && buf) { out.push(buf); buf = p; } else buf += p; });
+    if (buf.trim()) out.push(buf);
+    return out.filter(t => t.replace(/[。！？!?；;，,\s]/g, ''));
   }
   return {
     canSpeak: 'speechSynthesis' in window,
     canListen: !!(window.SpeechRecognition || window.webkitSpeechRecognition),
+    list() {
+      return zhVoices().sort((a, b) => score(b) - score(a)).map(v => ({ name: v.name,
+        label: v.name + '（' + (/TW|Hant/i.test(v.lang) ? '台灣' : /HK|yue/i.test(v.lang) ? '粵語' : '普通話') + '）' }));
+    },
     speak(text, btn) {
       if (!this.canSpeak) return;
-      if (current === btn) { this.stop(); return; }
+      if (btn && current === btn) { this.stop(); return; }
       this.stop();
-      const u = new SpeechSynthesisUtterance(Lang.conv(text).replace(/[*#>]/g, ''));
-      u.lang = Lang.speechLang(); const v = pickVoice(); if (v) u.voice = v;
-      u.rate = 0.95;
-      u.onend = u.onerror = () => { if (btn) btn.classList.remove('playing'); current = null; };
+      const my = ++token, s = Store.settings(), v = pickVoice();
+      queue = chunks(Lang.conv(text).replace(/[*#>`_]/g, ''));
       current = btn; if (btn) btn.classList.add('playing');
-      speechSynthesis.speak(u);
+      const done = () => { if (my !== token) return; if (btn) btn.classList.remove('playing'); current = null; };
+      const nextOne = () => {
+        if (my !== token) return;
+        const t = queue.shift(); if (!t) return done();
+        const u = new SpeechSynthesisUtterance(t);
+        u.lang = v ? v.lang : 'zh-TW'; if (v) u.voice = v;
+        u.rate = +s.speechRate || 1;
+        u.onend = nextOne; u.onerror = done;
+        speechSynthesis.speak(u);
+      };
+      nextOne();
     },
     stop() {
+      token++; queue = [];
       if (this.canSpeak) speechSynthesis.cancel();
       document.querySelectorAll('.speak.playing').forEach(b => b.classList.remove('playing'));
       current = null;

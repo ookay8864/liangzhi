@@ -220,7 +220,7 @@
         const pp = Pal.get(k.id);
         return '<div class="kid-card2" style="--kc:' + k.color + '">' +
           '<button class="kc-main" data-go="/kid/' + k.id + (pp ? '' : '/palset') + '">' +
-          '<span class="kc-art' + (pp && pp.type === 'cat' ? ' is-cat' : '') + '">' + (pp ? Pal.svg(pp, 'blank') : '<span class="kc-empty">🐾</span>') + '</span>' +
+          '<span class="kc-art' + (Pal.isAnimal(pp) ? ' is-cat' : '') + '">' + (pp ? Pal.svg(pp, 'blank') : '<span class="kc-empty">🐾</span>') + '</span>' +
           '<span class="kc-ground"></span><span class="kc-name">' + esc(k.name) + '</span></button>' +
           '<button class="kc-pal" data-go="/kid/' + k.id + '/palset">' + (pp ? '換夥伴' : '先選夥伴') + '</button></div>';
       }).join('') +
@@ -257,17 +257,17 @@
       const back = fromPal ? '/kid/' + kid.id + '/pal' : '/kid';
       const swatches = p.type === 'stick'
         ? Pal.STICK_COLORS.map(c => '<button class="sw' + (p.color === c[0] ? ' on' : '') + '" data-c="' + c[0] + '" style="background:' + c[2] + '" aria-label="' + c[1] + '"></button>').join('')
-        : Pal.CAT_COLORS.map(c => '<button class="sw-cat' + (p.color === c[0] ? ' on' : '') + '" data-c="' + c[0] + '"><span class="sw-mini">' + Pal.svg({ type: 'cat', color: c[0] }, 'blank') + '</span>' + c[1] + '</button>').join('');
+        : Pal.COLORS[p.type].map(c => '<button class="sw-cat' + (p.color === c[0] ? ' on' : '') + '" data-c="' + c[0] + '"><span class="sw-mini">' + Pal.svg({ type: p.type, color: c[0] }, 'blank') + '</span>' + c[1] + '</button>').join('');
       render(top(kid.name + '的夥伴', back, '') +
-        '<div class="screen"><div class="pal-preview ' + (p.type === 'cat' ? 'is-cat' : '') + '">' + Pal.svg(p, 'blank') + '</div>' +
+        '<div class="screen"><div class="pal-preview ' + (Pal.isAnimal(p) ? 'is-cat' : '') + '">' + Pal.svg(p, 'blank') + '</div>' +
         '<p class="center muted small" style="margin:4px 0 0">選一個陪你的小夥伴吧！</p>' +
-        '<div class="label">夥伴</div><div class="seg" id="ptype"><button data-t="stick" class="' + (p.type === 'stick' ? 'on' : '') + '">火柴人</button><button data-t="cat" class="' + (p.type === 'cat' ? 'on' : '') + '">小貓</button></div>' +
+        '<div class="label">夥伴</div><div class="seg seg4" id="ptype">' + Pal.TYPES.map(t => '<button data-t="' + t[0] + '" class="' + (p.type === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>' +
         '<div class="label">顏色</div><div class="swatches">' + swatches + '</div>' +
         '<button class="btn accent" id="palDone" style="margin-top:20px">就是它了！</button>' +
         (savedNote ? '<div class="saved-note">✓ 選好了！想再換也可以繼續改。</div><button class="btn" data-go="' + (fromPal ? back : '/kid/' + kid.id) + '" style="margin-top:10px">' + (fromPal ? '回到我的夥伴' : '進去玩囉 ›') + '</button>' : '') + '</div>', { zone: 'kid' });
       app.querySelectorAll('#ptype [data-t]').forEach(b => b.onclick = () => {
         if (p.type === b.dataset.t) return;
-        p.type = b.dataset.t; p.color = p.type === 'cat' ? 'white' : 'blue'; savedNote = false; draw();
+        p.type = b.dataset.t; p.color = Pal.DEFAULT_COLOR[p.type]; savedNote = false; draw();
       });
       app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { p.color = b.dataset.c; savedNote = false; draw(); });
       document.getElementById('palDone').onclick = () => { const cur = Pal.get(kid.id); if (cur) { cur.type = p.type; cur.color = p.color; p = cur; } Pal.save(kid.id, Pal.fixWear(p)); savedNote = true; draw(); window.scrollTo(0, document.body.scrollHeight); };
@@ -289,7 +289,7 @@
       };
       render(top('我的夥伴', '/kid/' + kid.id, starPill(kid)) +
         '<div class="screen"><div class="pal-stage"><div class="pal-say">' + esc(mi.say) + '</div>' +
-        '<div class="pal-preview ' + (p.type === 'cat' ? 'is-cat' : '') + (anim ? ' ' + anim : '') + '">' + Pal.svg(p, mi.face) + '</div></div>' +
+        '<div class="pal-preview ' + (Pal.isAnimal(p) ? 'is-cat' : '') + (anim ? ' ' + anim : '') + '">' + Pal.svg(p, mi.face) + '</div></div>' +
         '<div class="mood-row"><span class="mood-tag">' + mi.icon + ' ' + mi.name + '</span><span class="mood-dots">' + [0, 1, 2].map(i => '<i class="' + (i <= mi.level ? 'on' : '') + '"></i>').join('') + '</span></div>' +
         '<button class="btn water" id="water"' + (drank ? ' disabled' : '') + '>' + (drank ? '💧 今天喝過水了，明天再來' : '💧 給它喝一口水') + '</button>' +
         '<p class="small muted center" style="margin:8px 0 0">玩完情境卡、跟轉轉說完煩惱，夥伴也會變開心喔！</p>' +
@@ -939,6 +939,12 @@
       '<div class="field"><label>小孩版</label>' + seg('kidScript', s.kidScript, [['hans', '簡體'], ['hant', '繁體']]) + '</div>' +
       '<div class="field"><label>大人版和家長專區</label>' + seg('adultScript', s.adultScript, [['hans', '簡體'], ['hant', '繁體']]) + '</div>' +
 
+      '<div class="label">朗讀聲音</div>' +
+      '<div class="field"><label>速度</label>' + seg('speechRate', String(s.speechRate), [['0.85', '慢'], ['1', '正常'], ['1.2', '快'], ['1.4', '很快']]) + '</div>' +
+      '<div class="field"><label>聲音</label><select id="voiceSel"><option value="">自動（優先台灣口音）</option>' + Voice.list().map(v => '<option value="' + esc(v.name) + '"' + (v.name === s.voiceName ? ' selected' : '') + '>' + esc(v.label) + '</option>').join('') + '</select></div>' +
+      '<button class="btn" id="voiceTest" style="margin-top:4px">🔈 試聽</button>' +
+      '<div class="help small muted">想要更自然順暢的聲音：iPhone「設定 → 輔助使用 → 朗讀內容 → 聲音 → 中文（台灣）」，下載「美佳（增強版）」，再回來這裡選它。</div>' +
+
       '<div class="label">孩子</div><div id="kids">' + kids.map((k, i) =>
         '<div class="kid-row"><span class="avatar" style="background:' + k.color + ';width:36px;height:36px;font-size:15px">' + esc(k.name.slice(0, 1)) + '</span>' +
         '<input data-kid="' + i + '" value="' + esc(k.name) + '">' +
@@ -977,7 +983,7 @@
       Store.saveSettings(Object.assign(Store.settings(), {
         apiKey: document.getElementById('key').value.trim(), webhook: document.getElementById('hook').value.trim(),
         notifyOn: document.getElementById('notifyOn').checked, summaryHour: +document.getElementById('hour').value,
-        deviceMode: segVal('deviceMode'), kidScript: segVal('kidScript'), adultScript: segVal('adultScript')
+        deviceMode: segVal('deviceMode'), kidScript: segVal('kidScript'), adultScript: segVal('adultScript'), speechRate: +segVal('speechRate'), voiceName: document.getElementById('voiceSel').value
       }));
     }
     document.getElementById('save').onclick = () => { collect(); toast('已儲存'); parentSettings(); };
@@ -1000,6 +1006,7 @@
       await Notify.post('**' + C.appName + '**\n> 測試通知。如果你看到這則訊息，就設定成功了！');
       toast('已送出，請到企業微信查看');
     };
+    document.getElementById('voiceTest').onclick = () => { collect(); Voice.stop(); Voice.speak('你好，我是轉轉。今天過得怎麼樣？有什麼想跟我說的嗎？', null); };
     document.getElementById('sumNow').onclick = async () => {
       collect(); const ok = await Notify.dailyIfDue(true);
       if (ok) return toast('已送出今日小結');

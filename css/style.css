@@ -409,7 +409,8 @@ body:not(.has-help) .pal-layer { bottom: calc(10px + var(--safe-b)); }
 /* 爬牆、坐在上面、打字時坐著等 */
 .pal-layer { overflow: visible; }
 .pal.climb .pal-art { transform: rotate(-90deg); }
-.pal.climb.on-left .pal-art { transform: rotate(90deg) scaleX(-1); }
+.pal.climb.on-right .pal-art { transform: rotate(-90deg); }
+.pal.climb.on-left .pal-art { transform: rotate(90deg); }
 .pal.climb .lg1, .pal.climb .ar2 { animation: palLeg .3s ease-in-out infinite alternate; }
 .pal.climb .lg2, .pal.climb .ar1 { animation: palLeg .3s ease-in-out infinite alternate-reverse; }
 .pal.perch .ar2 { animation: palWave .4s ease-in-out infinite alternate; }
@@ -423,3 +424,9 @@ body:not(.has-help) .pal-layer { bottom: calc(10px + var(--safe-b)); }
 @keyframes palTilt { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
 .pal.is-cat.sit .pal-art svg { transform: translateY(4px) scaleY(.94); }
 .pal.is-cat.flip.sit .pal-art svg { transform: translateY(4px) scaleY(.94) scaleX(-1); }
+
+.pal.flip-front .pal-art { animation: palFlipF .95s ease-in-out; }
+.pal.flip-back .pal-art { animation: palFlipB .95s ease-in-out; }
+@keyframes palFlipF { 0% { transform: none; } 20% { transform: translateY(4px) scaleY(.9); } 60% { transform: translateY(-44px) rotate(-240deg); } 90% { transform: translateY(0) rotate(-360deg); } 100% { transform: rotate(-360deg); } }
+@keyframes palFlipB { 0% { transform: none; } 20% { transform: translateY(4px) scaleY(.9); } 60% { transform: translateY(-44px) rotate(240deg); } 90% { transform: translateY(0) rotate(360deg); } 100% { transform: rotate(360deg); } }
+.seg4 button { font-size: 14px; padding-left: 4px; padding-right: 4px; }
