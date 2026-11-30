@@ -456,3 +456,14 @@ details.rec-open[open] { border-color: var(--accent); }
 .book-lock { text-align: center; padding: 22px 10px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--muted); font-size: 14px; }
 .item.shop .item-d { color: #854F0B; font-weight: 600; }
 .item.shop.locked .item-d { color: var(--muted); font-weight: 400; }
+
+.mood-today { display: block; width: 100%; text-align: left; margin: 4px 0 12px; padding: 10px 14px; border-radius: var(--radius); background: var(--card); border: 1px dashed var(--line); font-size: 15px; }
+.mood-box { max-width: 340px; }
+.mood-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mood-card { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 10px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; }
+.mood-card:active { transform: scale(.95); }
+.mood-emo { font-size: 34px; line-height: 1.1; }
+.mood-emo.big { font-size: 64px; text-align: center; }
+.mood-week { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; }
+.mw-row { display: flex; justify-content: space-between; margin-top: 6px; }
+.mw-d { text-align: center; flex: 1; } .mw-e { font-size: 22px; } .mw-l { font-size: 11px; color: var(--muted); }

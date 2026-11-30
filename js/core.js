@@ -334,6 +334,7 @@ window.Notify = (function () {
     const said = r.messages ? r.messages.filter(m => m.role === 'user').map(m => m.text).join('\n') : (r.kidText || '');
     if (said) o.x = said.slice(0, 160);
     if (r.picks) o.c = r.picks.slice(0, 4).map(x => String(x).slice(0, 40));
+    if (r.mood) { o.m = r.mood; o.ml = r.moodLabel; }
     return o;
   }
   async function batchLink(list) {
@@ -362,7 +363,7 @@ window.Notify = (function () {
       const s = Store.settings();
       if (!s.webhook || !s.notifyOn) return false;
       const now = new Date(); const today = now.toDateString();
-      const pending = Store.records().filter(r => (r.type === 'kid-talk' || r.type === 'kid-scene') && !r.notified && !r.inSummary);
+      const pending = Store.records().filter(r => (r.type === 'kid-talk' || r.type === 'kid-scene' || r.type === 'kid-mood') && !r.notified && !r.inSummary);
       // 前一天漏送的紀錄：隔天第一次打開就補送，不用等到設定時間
       const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
       const overdue = pending.some(r => r.time < start);
@@ -374,7 +375,11 @@ window.Notify = (function () {
         const counts = {};
         list.forEach(r => { counts[r.kidName] = (counts[r.kidName] || 0) + 1; });
         const link = await batchLink(list);
-        return '**' + title + '**\n> ' + Object.keys(counts).map(n => n + ' ' + counts[n] + ' 則').join('，') +
+        // 每個孩子今天的心情放在最上面
+        const moods = {};
+        list.filter(r => r.type === 'kid-mood').forEach(r => { (moods[r.kidName] = moods[r.kidName] || []).push(r.moodLabel || ''); });
+        const moodLine = Object.keys(moods).map(n => n + ' 心情：' + moods[n].join('、')).join('\n> ');
+        return '**' + title + '**\n> ' + Object.keys(counts).map(n => n + ' ' + counts[n] + ' 則').join('，') + (moodLine ? '\n> ' + moodLine : '') +
           '\n\n[📖 點這裡一次看全部（需要家長密碼）](' + link + ')';
       };
       const groups = []; let cur = [];

@@ -241,16 +241,61 @@
     return pool[h % pool.length];
   }
 
-  function kidHome(kid) {
+  // ---------- 每天心情打卡 ----------
+  const MOODS = [['happy', '😄', '開心'], ['calm', '😌', '平靜'], ['sad', '😢', '難過'], ['angry', '😠', '生氣'], ['scared', '😨', '害怕'], ['worried', '😟', '擔心']];
+  const dayKey = t => { const d = new Date(t || Date.now()); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+  function todayMood(kidId) { return Store.records().find(r => r.type === 'kid-mood' && r.kidId === kidId && dayKey(r.time) === dayKey()); }
+  function moodCheck(kid, force) {
+    if (!force && (todayMood(kid.id) || sessionStorage.getItem('lz_moodskip_' + kid.id) === dayKey())) return;
+    const d = document.createElement('div'); d.className = 'celebrate';
+    d.innerHTML = '<div class="cel-box mood-box"><div class="buddy" style="justify-content:center">' + buddy(44) + '</div>' +
+      '<div class="modal-t" style="margin:8px 0 12px">' + esc(kid.name) + '，你今天心情怎麼樣？</div>' +
+      '<div class="mood-grid">' + MOODS.map(m => '<button class="mood-card" data-m="' + m[0] + '"><span class="mood-emo">' + m[1] + '</span>' + m[2] + '</button>').join('') + '</div>' +
+      '<button class="link-btn" data-skip style="margin:12px auto 0">等一下再說</button></div>';
+    document.body.appendChild(d); Lang.localize(d);
+    d.querySelector('[data-skip]').onclick = () => { sessionStorage.setItem('lz_moodskip_' + kid.id, dayKey()); d.remove(); };
+    d.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+      const m = MOODS.find(x => x[0] === b.dataset.m), label = m[1] + ' ' + m[2];
+      const old = todayMood(kid.id);
+      const rec = old || { id: Store.uid(), type: 'kid-mood', kidId: kid.id, kidName: kid.name, level: 'normal' };
+      Object.assign(rec, { time: Date.now(), mood: m[0], moodLabel: label, summary: '今天的心情：' + label, notified: false, inSummary: false });
+      Store.saveRecord(rec); Notify.dailyIfDue();
+      const hard = ['sad', 'angry', 'scared', 'worried'].includes(m[0]);
+      const box = d.querySelector('.cel-box');
+      box.innerHTML = '<div class="mood-emo big pop">' + m[1] + '</div>' +
+        '<div class="modal-x" style="margin:10px 0 14px">' + (hard ? '謝謝你告訴我。' + m[2] + '的時候，說出來會好一點喔。想跟我說說發生什麼事嗎？' : (m[0] === 'happy' ? '太好了！看到你開心，我也好開心！' : '平平靜靜的也很好喔！')) + '</div>' +
+        (hard ? '<button class="btn accent" data-talk>好，說說看</button><button class="btn ghost" data-close>現在不想說</button>' : '<button class="btn" data-close>好！</button>');
+      Lang.localize(box);
+      const c = box.querySelector('[data-close]'); if (c) c.onclick = () => { d.remove(); kidHome(kid, true); };
+      const t = box.querySelector('[data-talk]'); if (t) t.onclick = () => { d.remove(); go('/kid/' + kid.id + '/talk'); };
+    });
+  }
+
+  // 家長專區：最近 7 天的心情
+  function moodWeek(kidId) {
+    const recs = Store.records().filter(r => r.type === 'kid-mood' && r.kidId === kidId);
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const t = Date.now() - i * 86400000, r = recs.find(x => dayKey(x.time) === dayKey(t)), dt = new Date(t);
+      days.push('<div class="mw-d"><div class="mw-e">' + (r ? r.moodLabel.split(' ')[0] : '·') + '</div><div class="mw-l">' + (i === 0 ? '今天' : (dt.getMonth() + 1) + '/' + dt.getDate()) + '</div></div>');
+    }
+    return '<div class="mood-week"><div class="small muted">最近 7 天的心情</div><div class="mw-row">' + days.join('') + '</div></div>';
+  }
+
+  function kidHome(kid, noAsk) {
     const n = Store.stickers(kid.id).length;
+    const tm = todayMood(kid.id);
     const pal = Pal.get(kid.id);
     render(top('', Store.settings().deviceMode === 'kid' ? '/' : '/kid', starPill(kid)) +
       '<div class="screen"><div class="buddy">' + buddy(48) + '<div style="padding-top:4px"><b>嗨，' + esc(kid.name) + '！</b><br>今天想做什麼呢？</div></div>' +
+      '<button class="mood-today" id="moodToday">' + (tm ? '今天的心情：' + esc(tm.moodLabel) + ' <span class="muted small">點一下可以改</span>' : '🙂 選一下今天的心情') + '</button>' +
       '<button class="choice" data-go="/kid/' + kid.id + '/scenes"><span class="ic" style="background:#faeeda">🎲</span><span><div class="t">玩一玩</div><div class="d">選一張情境卡，看看你會怎麼做</div></span><span class="arrow">›</span></button>' +
       '<button class="choice" data-go="/kid/' + kid.id + '/talk"><span class="ic">💬</span><span><div class="t">說說我的煩惱</div><div class="d">' + esc(NAME) + '陪你一起想</div></span><span class="arrow">›</span></button>' +
       '<button class="choice" data-go="/kid/' + kid.id + '/stickers"><span class="ic" style="background:#fbeaf0">📒</span><span><div class="t">我的貼紙冊</div><div class="d">已經收集 ' + n + ' 張</div></span><span class="arrow">›</span></button>' +
       '<button class="choice" data-go="/kid/' + kid.id + '/pal"><span class="ic pal-ic">' + (pal ? Pal.svg(pal, 'blank') : '🐾') + '</span><span><div class="t">' + (pal ? '我的夥伴' : '選一個小夥伴') + '</div><div class="d">' + (pal ? Pal.moodInfo(pal).short : '火柴人或小貓，陪你走來走去') + '</div></span><span class="arrow">›</span></button>' +
       '</div>', { kid });
+    document.getElementById('moodToday').onclick = () => moodCheck(kid, true);
+    if (!noAsk) setTimeout(() => { if (location.hash.replace(/^#/, '') === '/kid/' + kid.id) moodCheck(kid); }, 500);
   }
 
   // 選夥伴（在選名字的首頁進來）：火柴人或小貓、顏色
@@ -977,9 +1022,10 @@
       '<div class="seg">' + kids.map(k => '<button class="' + (tab === k.id ? 'on' : '') + '" data-go="/parent/kid/' + k.id + '">' + esc(k.name) + (urgentCount(k.id) ? ' 🔴' : '') + '</button>').join('') +
       '</div>' +
       '<div class="small muted" style="margin:-6px 0 10px">⭐ ' + Store.stars(tab) + ' 顆星 · 📒 ' + Store.stickers(tab).length + ' 張貼紙 · 玩過 ' + Store.played(tab).length + ' 張情境卡</div>' +
+      moodWeek(tab) +
       (list.length ? list.map(r =>
         '<button class="rec" data-go="' + (r.type === 'adult-talk' ? '/adult/talk/' : '/parent/rec/') + r.id + '"><div class="row"><span>' + timeStr(r.time) + '</span><span class="badge ' + (r.level || 'normal') + '">' +
-        (r.type === 'kid-scene' ? '情境練習' : r.type === 'kid-help' ? '找你幫忙' : levelName[r.level] || '紀錄') + '</span></div>' +
+        (r.type === 'kid-scene' ? '情境練習' : r.type === 'kid-mood' ? '心情' : r.type === 'kid-help' ? '找你幫忙' : levelName[r.level] || '紀錄') + '</span></div>' +
         '<div class="sum">' + esc(r.summary || (r.kidText || '').slice(0, 40) || '（沒有內容）') + '</div></button>').join('')
         : '<p class="muted center" style="margin-top:40px">還沒有紀錄</p>') +
       '<div style="margin-top:24px">' + (Store.settings().deviceMode === 'kid' ? '<button class="btn ghost" data-go="/adult">前往大人版</button>' : '') +
@@ -1115,7 +1161,7 @@
     };
     // 一次看全部：列表跟孩子手機上的家長專區一樣，並自動存到這支手機
     const showBatch = list => {
-      const recs = list.map(o => ({ id: o.i, type: o.y, kidId: o.k, kidName: o.n, time: o.t, level: o.l, summary: o.s || '', parentTip: o.p || '', kidText: o.x || '', picks: o.c, notified: true, inSummary: true, imported: true }));
+      const recs = list.map(o => ({ id: o.i, type: o.y, kidId: o.k, kidName: o.n, time: o.t, level: o.l, summary: o.s || '', parentTip: o.p || '', kidText: o.x || '', picks: o.c, mood: o.m, moodLabel: o.ml, notified: true, inSummary: true, imported: true }));
       const have = new Set(Store.records().map(r => r.id));
       let added = 0;
       recs.slice().sort((a, b) => a.time - b.time).forEach(r => { if (r.id && !have.has(r.id)) { Store.saveRecord(r); added++; } });
@@ -1128,7 +1174,7 @@
           (names.length > 1 ? '<div class="seg">' + names.map(n => '<button class="' + (n === tab ? 'on' : '') + '" data-tab="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div>' : '') +
           '<div class="small muted" style="margin:-4px 0 10px">共 ' + list2.length + ' 則' + (added ? ' · 已存到這支手機，之後在「家長專區」也看得到' : ' · 這支手機已經存過了') + '</div>' +
           list2.map((r, i) => '<details class="rec rec-open"><summary><div class="row"><span>' + timeStr(r.time) + '</span><span class="badge ' + (r.level || 'normal') + '">' +
-            (r.type === 'kid-scene' ? '情境練習' : r.type === 'kid-help' ? '找你幫忙' : levelName[r.level] || '紀錄') + '</span></div>' +
+            (r.type === 'kid-scene' ? '情境練習' : r.type === 'kid-mood' ? '心情' : r.type === 'kid-help' ? '找你幫忙' : levelName[r.level] || '紀錄') + '</span></div>' +
             '<div class="sum">' + esc(r.summary || (r.kidText || '').slice(0, 40) || '（沒有內容）') + '</div></summary>' +
             (r.parentTip ? '<div class="notice privacy" style="margin-top:10px"><b>怎麼開口：</b>' + esc(r.parentTip) + '</div>' : '') +
             (r.picks ? '<div class="label">孩子的選擇</div><div class="small">' + r.picks.map(esc).join('<br>') + '</div>' : '') +
