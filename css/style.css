@@ -475,3 +475,5 @@ button.stars { border: none; cursor: pointer; }
 .shop-head { display: flex; align-items: center; justify-content: center; gap: 24px; margin: 4px 0 10px; }
 .shop-head .pal-preview { margin: 0; }
 .shop-wallet { font-size: 30px; font-weight: 700; color: #BA7517; }
+
+.modal-x { white-space: pre-line; }

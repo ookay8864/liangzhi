@@ -384,8 +384,9 @@
       });
       app.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
         const it = Pal.SHOP.find(x => x.id === b.dataset.buy);
-        modal('要買' + it.name + '嗎？', '要用 ' + it.price + ' 顆星買「' + it.name + '」給你的夥伴。買了就會馬上穿上喔！', [
-          { label: '⭐ 買！', cls: 'accent', fn: () => { if (Pal.buy(kid.id, it.id)) { draw('drink'); celebrate(it.icon, '你的夥伴有新裝備了：' + it.name + '！'); } } },
+        const have = Pal.wallet(kid.id);
+        modal('要買' + it.name + '嗎？', '你現在有 ' + have + ' 顆星。\n' + have + ' − ' + it.price + ' = ' + (have - it.price) + '\n買了以後會剩下 ' + (have - it.price) + ' 顆星。\n確定要買「' + it.name + '」嗎？', [
+          { label: '確定購買', cls: 'accent', fn: () => { if (Pal.buy(kid.id, it.id)) { draw('drink'); celebrate(it.icon, '你的夥伴有新裝備了：' + it.name + '！'); } } },
           { label: '再想想' }]);
       });
     }
