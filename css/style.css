@@ -494,3 +494,14 @@ button.stars { border: none; cursor: pointer; }
 
 .light-row { display: block; width: 100%; text-align: left; margin: 10px 0 0; padding: 8px 12px; border-radius: var(--radius); background: #FAEEDA; color: #633806; font-weight: 600; font-size: 14px; }
 .light-row .muted { color: #854F0B; font-weight: 400; }
+
+.light-pop { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; background: rgba(250, 238, 218, .35); animation: lpIn .35s ease; }
+.light-pop.out { opacity: 0; transition: opacity .4s; }
+.lp-box { background: var(--card); border-radius: 22px; padding: 22px 28px; text-align: center; box-shadow: 0 8px 30px rgba(186, 117, 23, .18); max-width: 280px; }
+.lp-box .glow { transform-origin: 60px 52px; animation: lpGlow 1.6s ease-out; }
+.lp-t { font-size: 18px; font-weight: 700; color: #633806; margin-top: 10px; }
+.lp-d { font-size: 14px; color: #854F0B; margin-top: 6px; }
+@keyframes lpIn { from { opacity: 0; } }
+@keyframes lpGlow { 0% { transform: scale(.3); opacity: .1; } 60% { transform: scale(1.35); opacity: 1; } 100% { transform: scale(1); } }
+body.full-light { background: #FFF6E6; }
+body.full-light .choice, body.full-light .amood, body.full-light .rec { background: #FFFCF6; }

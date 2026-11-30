@@ -111,6 +111,7 @@
     app.innerHTML = html + (kid && opts.help ? '<div class="helpbar"><button data-go="/kid/' + kid.id + '/help">找爸爸媽媽幫忙</button></div>' : '');
     if (kid && !opts.noHelp && !opts.noPal) Pal.mount(kid);
     else if (!kid && !opts.noPal && isAdultPage()) Pal.mount(ADULT);
+    if (typeof fullLight === 'function') fullLight();
     else Pal.unmount();
     window.scrollTo(0, 0);
   }
@@ -934,14 +935,22 @@
 
   // ---------- 大人首頁 ----------
   // ---------- 心燈：大人每認真想完一件事，燈就亮一點（沒有數字、沒有商店） ----------
-  const LIGHT_STAGES = [[0, '微光', '燈剛點起來，慢慢來。', 20, .25], [3, '溫暖', '你一直在照顧自己的心。', 26, .45], [10, '明亮', '想過的事，都變成了光。', 34, .65], [30, '滿室光', '這盞燈已經照亮好多地方了。', 44, .85]];
+  const LIGHT_STAGES = [[0, '微光', '燈剛點起來，慢慢來。', 20, .25], [3, '溫暖', '你一直在照顧自己的心。', 26, .45], [8, '明亮', '想過的事，都變成了光。', 34, .65], [15, '滿室光', '這盞燈已經照亮了整個房間。', 44, .85]];
   function lightStage() { const n = Store.get('adult_light', 0) || 0; let st = LIGHT_STAGES[0]; LIGHT_STAGES.forEach(x => { if (n >= x[0]) st = x; }); return st; }
   function lightUp() {
     const before = lightStage()[1];
     Store.set('adult_light', (Store.get('adult_light', 0) || 0) + 1);
-    const after = lightStage();
-    toast(after[1] !== before ? '🪔 心燈變成「' + after[1] + '」了。' + after[2] : '🪔 心燈亮了一點');
+    const after = lightStage(), up = after[1] !== before;
+    // 不管畫面滑到哪裡，都在正中間亮一下
+    const d = document.createElement('div'); d.className = 'light-pop';
+    d.innerHTML = '<div class="lp-box">' + lamp(96, false, { r: after[3], o: after[4] }) + '<div class="lp-t">' + (up ? '心燈變成「' + after[1] + '」了' : '心燈亮了一點') + '</div>' + (up ? '<div class="lp-d">' + after[2] + '</div>' : '') + '</div>';
+    document.body.appendChild(d); Lang.localize(d);
+    const close = () => { d.classList.add('out'); setTimeout(() => d.remove(), 400); };
+    d.onclick = close; setTimeout(close, up ? 3200 : 2200);
+    fullLight();
   }
+  // 滿室光：大人頁面的背景也亮起來
+  function fullLight() { document.body.classList.toggle('full-light', isAdultPage() && (Store.get('adult_light', 0) || 0) >= 15); }
 
   // ---------- 大人版：陪伴夥伴＋每天心情（只給自己看，不通知任何人） ----------
   const ADULT = { id: 'adult', name: '我', calm: true };
@@ -1001,7 +1010,7 @@
       '<button class="choice" data-go="/adult/pal"><span class="ic pal-ic" style="background:#e1f5ee">' + (Pal.get('adult') ? Pal.svg(Pal.get('adult'), 'blank') : '🐾') + '</span><span><div class="t">陪伴夥伴</div><div class="d">' + (Pal.get('adult') ? (Pal.get('adult').hidden ? '目前沒有出現 · 點一下設定' : '它在下面陪著你 · 點一下換樣子') : '選一個安靜陪著你的夥伴') + '</div></span><span class="arrow">›</span></button>' +
       '<p class="small muted center" style="margin-top:20px">對話只存在這支手機上，結束時由你決定要不要保留。</p>' +
       '<div class="foot-note">' + (adultMode ? '<a href="#/kid" style="color:inherit">小孩版</a> · ' : '') + '<a href="#/about" style="color:inherit">原則與使用須知</a><br><span class="ver">版本 ' + esc(C.version) + '</span></div></div>');
-    document.getElementById('lightInfo').onclick = () => modal('心燈', '每次認真想完一件事，心燈就會亮一點：\n・一次對話聊了 3 輪以上，結束時\n・按了「整理我的思考」\n・做完一個情境練習\n一次對話最多亮一次。不用數，只要慢慢讓它變亮就好。', [{ label: '知道了', cls: 'accent' }]);
+    document.getElementById('lightInfo').onclick = () => modal('心燈', '每次認真想完一件事，心燈就會亮一點：\n・一次對話聊了 3 輪以上，結束時\n・按了「整理我的思考」\n・做完一個情境練習\n一次對話最多亮一次。亮到「滿室光」時，整個畫面都會亮起來。不用數，只要慢慢讓它變亮就好。', [{ label: '知道了', cls: 'accent' }]);
     app.querySelectorAll('[data-am]').forEach(b => b.onclick = () => {
       const m = AMOODS.find(x => x[0] === b.dataset.am), old = adultMood();
       const rec = old || { id: Store.uid(), type: 'adult-mood', level: 'normal', notified: true, inSummary: true };
