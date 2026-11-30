@@ -178,7 +178,7 @@
       '<h2>' + esc(C.appName) + '</h2><p>' + esc(C.appSubtitle) + '</p></div>' +
       '<button class="choice" data-go="/kid"><span class="ic">🧒</span><span><div class="t">我是小朋友</div><div class="d">和' + esc(NAME) + '一起想一想</div></span><span class="arrow">›</span></button>' +
       '<button class="choice" data-go="/adult"><span class="ic" style="background:#f1efe8">🧭</span><span><div class="t">我是大人</div><div class="d">把兩難的事想清楚</div></span><span class="arrow">›</span></button>' +
-      '<div class="foot-note"><a href="#/parent" style="color:inherit">家長專區</a> · <a href="#/about" style="color:inherit">原則與使用須知</a></div></div>'
+      '<div class="foot-note"><a href="#/parent" style="color:inherit">家長專區</a> · <a href="#/about" style="color:inherit">原則與使用須知</a><br><span class="ver">版本 ' + esc(C.version) + '</span></div></div>'
     );
   }
 
@@ -224,7 +224,7 @@
           '<span class="kc-ground"></span><span class="kc-name">' + esc(k.name) + '</span></button>' +
           '<button class="kc-pal" data-go="/kid/' + k.id + '/palset">' + (pp ? '換夥伴' : '先選夥伴') + '</button></div>';
       }).join('') +
-      '</div>' + '<div class="foot-note">' + (kidMode ? '<a href="#/parent" style="color:inherit">家長專區</a> · ' : '') + '<a href="#/about" style="color:inherit">原則與使用須知</a></div>' + '</div>', { zone: 'kid' });
+      '</div>' + '<div class="foot-note">' + (kidMode ? '<a href="#/parent" style="color:inherit">家長專區</a> · ' : '') + '<a href="#/about" style="color:inherit">原則與使用須知</a><br><span class="ver">版本 ' + esc(C.version) + '</span></div>' + '</div>', { zone: 'kid' });
   }
 
   function dailyScene(kid) {
@@ -801,7 +801,7 @@
       '<button class="choice" data-go="/parent"><span class="ic" style="background:#f1efe8">👨‍👩‍👦</span><span><div class="t">孩子的紀錄 <span class="lock-i">🔒</span>' + (urgent ? ' <span class="badge urgent">' + urgent + ' 則需要關心</span>' : '') + '</div><div class="d">孩子的煩惱和情境練習</div></span><span class="arrow">›</span></button>' +
       '<button class="choice" data-go="/adult/history"><span class="ic" style="background:#f1efe8">🗂️</span><span><div class="t">我的對話 <span class="lock-i">🔒</span></div><div class="d">保留的對話，可以接著聊</div></span><span class="arrow">›</span></button>' +
       '<p class="small muted center" style="margin-top:20px">對話只存在這支手機上，結束時由你決定要不要保留。</p>' +
-      '<div class="foot-note">' + (adultMode ? '<a href="#/kid" style="color:inherit">小孩版</a> · ' : '') + '<a href="#/about" style="color:inherit">原則與使用須知</a></div></div>');
+      '<div class="foot-note">' + (adultMode ? '<a href="#/kid" style="color:inherit">小孩版</a> · ' : '') + '<a href="#/about" style="color:inherit">原則與使用須知</a><br><span class="ver">版本 ' + esc(C.version) + '</span></div></div>');
   }
 
   function adultHistory() {

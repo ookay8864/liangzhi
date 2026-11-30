@@ -440,3 +440,5 @@ details.rec-open[open] { border-color: var(--accent); }
 .follow-lab { font-weight: 600; margin-bottom: 8px; }
 .follow .inputbox textarea { min-height: 64px; }
 .link-btn { display: block; margin: 8px 0 0 auto; color: var(--muted); font-size: 14px; background: none; border: none; }
+
+.foot-note .ver { font-size: 12px; opacity: .7; }
