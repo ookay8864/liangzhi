@@ -371,7 +371,7 @@
       render(top('星星商店', '/kid/' + kid.id + '/pal', starPill(kid)) +
         '<div class="screen"><div class="shop-head"><div class="pal-preview ' + (Pal.isAnimal(q) ? 'is-cat' : '') + (anim ? ' ' + anim : '') + '">' + Pal.svg(q, 'happy') + '</div>' +
         '<div><div class="shop-wallet">⭐ ' + have + '</div><div class="small muted">可以用的星星</div></div></div>' +
-        '<p class="small muted">用星星幫你的夥伴買新裝備！買東西不會影響特別貼紙喔。</p>' +
+        '<p class="small muted">用星星幫你的夥伴買新裝備！買東西不會影響特別貼紙喔。 <a data-go="/kid/' + kid.id + '/rules" class="lk">📖 規則</a></p>' +
         '<div class="items">' + Pal.SHOP.map(it => {
           const own = (q.owned || []).includes(it.id), on = w[it.slot] === it.id, can = have >= it.price;
           if (own) return '<button class="item' + (on ? ' on' : '') + '" data-wear="' + it.id + '"><span class="item-ic">' + it.icon + '</span><span>' + it.name + '</span><span class="item-d">' + (on ? '穿戴中' : '已經有了 · 點一下穿上') + '</span></button>';
@@ -393,6 +393,23 @@
     draw();
   }
 
+  // ---------- 說明卡：星星和貼紙怎麼拿（小孩看得懂的版本） ----------
+  const KID_RULES = [
+    ['⭐', '怎麼拿星星？', '玩情境卡，每一關得到 1 顆星。跟轉轉聊天，每次最多得到 2 顆星。'],
+    ['📒', '一般貼紙', '第一次玩完一張情境卡，得到 1 張貼紙。挑戰版也算一張！重玩只有星星，沒有貼紙。'],
+    ['🏆', '特別貼紙', '每拿到 10 顆星，就送你 1 張大大的特別貼紙！'],
+    ['🛍️', '星星商店', '星星可以幫夥伴買新裝備。買了以後星星會變少，可是特別貼紙不會少拿喔！'],
+    ['💧', '讓夥伴開心', '給夥伴喝水、玩情境卡、跟轉轉說話，夥伴都會變開心。開心很多次，可以解鎖新裝備！']
+  ];
+  function kidRules(kid) {
+    const all = KID_RULES.map(r => r[1] + '。' + r[2]).join('');
+    render(top('星星和貼紙怎麼拿', '/kid/' + kid.id + '/stickers', starPill(kid)) +
+      '<div class="screen"><div class="center" style="margin:-4px 0 12px">' + speakBtn(all, '全部念給我聽') + '</div>' +
+      KID_RULES.map(r => '<div class="rule-card"><div class="rule-ic">' + r[0] + '</div><div><div class="rule-t">' + r[1] + '</div><div class="rule-d">' + r[2] + '</div></div></div>').join('') +
+      '<button class="btn" data-go="/kid/' + kid.id + '/stickers" style="margin-top:14px">看我的貼紙冊</button>' +
+      '<button class="btn ghost" data-go="/kid/' + kid.id + '/shop" style="margin-top:10px">去星星商店</button></div>', { kid });
+  }
+
   function stickerBook(kid) {
     const have = Store.stickers(kid.id);
     const slots = (list, kind) => list.map(s => {
@@ -400,7 +417,7 @@
       return '<div class="slot' + (got ? ' got' : '') + (kind === 'special' ? ' sp' : '') + '">' + (got ? s : '?') + '</div>';
     }).join('');
     render(top('我的貼紙冊', '/kid/' + kid.id, starPill(kid)) +
-      '<div class="screen"><p class="muted small">第一次完成一張情境卡或挑戰版，可以得到一張一般貼紙。重玩可以得到星星，每集滿 10 顆星換一張特別貼紙！</p>' +
+      '<div class="screen"><button class="rules-entry" data-go="/kid/' + kid.id + '/rules">📖 星星和貼紙怎麼拿？</button>' +
       '<div class="label">特別貼紙 <span class="cnt">' + new Set(have.filter(h => h.kind === 'special').map(h => h.s)).size + ' / ' + STICKERS.special.length + '</span></div><div class="book">' + slots(STICKERS.special, 'special') + '</div>' +
       STICKER_BOOKS.map((b, i) => {
         const got = s => have.some(h => h.s === s && h.kind === 'normal' && (h.book || 1) === b.id);
@@ -1238,6 +1255,7 @@
       if (p[2] === 'stickers') return stickerBook(kid);
       if (p[2] === 'pal') return Pal.get(kid.id) ? palPage(kid) : palSet(kid);
       if (p[2] === 'shop') return shopPage(kid);
+      if (p[2] === 'rules') return kidRules(kid);
       if (p[2] === 'palset') return palSet(kid, /from=pal/.test(query || ''));
       return kidHome(kid);
     }

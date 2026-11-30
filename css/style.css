@@ -477,3 +477,10 @@ button.stars { border: none; cursor: pointer; }
 .shop-wallet { font-size: 30px; font-weight: 700; color: #BA7517; }
 
 .modal-x { white-space: pre-line; }
+
+.rules-entry { display: block; width: 100%; padding: 11px 14px; margin-bottom: 12px; border-radius: var(--radius); background: #E6F1FB; color: #0C447C; font-weight: 600; text-align: left; }
+.lk { color: var(--accent); text-decoration: underline; cursor: pointer; }
+.rule-card { display: flex; gap: 14px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; }
+.rule-ic { font-size: 34px; line-height: 1; flex-shrink: 0; }
+.rule-t { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+.rule-d { font-size: 16px; line-height: 1.6; }
