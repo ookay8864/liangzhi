@@ -123,13 +123,13 @@
     }).join('') + '</div>';
   }
   function parseFeel(arr) { return (arr || []).map(s => { const [who, mood, text] = s.split('|'); return { who, mood, text }; }); }
-  // 右上角的星星：點一下進星星商店（顯示總共拿到的星星）
-  function starPill(kid) { return '<button class="stars" id="starCount" data-go="/kid/' + kid.id + '/shop" aria-label="星星商店">⭐ ' + Store.stars(kid.id) + '</button>'; }
+  // 右上角的星星：點一下進星星商店（顯示還可以用的星星）
+  function starPill(kid) { return '<button class="stars" id="starCount" data-go="/kid/' + kid.id + '/shop" aria-label="星星商店">⭐ ' + Pal.wallet(kid.id) + '</button>'; }
   function giveStars(kid, n) {
     const r = Store.addStars(kid.id, n);
     const sc = document.getElementById('starCount');
     if (sc) {
-      sc.textContent = '⭐ ' + r.stars; sc.classList.remove('pop'); void sc.offsetWidth; sc.classList.add('pop');
+      sc.textContent = '⭐ ' + Pal.wallet(kid.id); sc.classList.remove('pop'); void sc.offsetWidth; sc.classList.add('pop');
       const f = document.createElement('div'); f.className = 'star-fly'; f.textContent = '+' + n + ' ⭐';
       const b = sc.getBoundingClientRect(); f.style.left = (b.left + b.width / 2) + 'px'; f.style.top = (b.bottom + 4) + 'px';
       document.body.appendChild(f); setTimeout(() => f.remove(), 1300);
@@ -1042,7 +1042,7 @@
       '<div class="notice privacy"><b>這是孩子的真心話。</b>請不要直接拿著紀錄去問他，也不要轉告別人。用自然的方式關心，他才會願意繼續說。</div>' +
       '<div class="seg">' + kids.map(k => '<button class="' + (tab === k.id ? 'on' : '') + '" data-go="/parent/kid/' + k.id + '">' + esc(k.name) + (urgentCount(k.id) ? ' 🔴' : '') + '</button>').join('') +
       '</div>' +
-      '<div class="small muted" style="margin:-6px 0 10px">⭐ ' + Store.stars(tab) + ' 顆星 · 📒 ' + Store.stickers(tab).length + ' 張貼紙 · 玩過 ' + Store.played(tab).length + ' 張情境卡</div>' +
+      '<div class="small muted" style="margin:-6px 0 10px">⭐ 剩 ' + Pal.wallet(tab) + ' 顆星（總共拿過 ' + Store.stars(tab) + '）· 📒 ' + Store.stickers(tab).length + ' 張貼紙 · 玩過 ' + Store.played(tab).length + ' 張情境卡</div>' +
       moodWeek(tab) +
       (list.length ? list.map(r =>
         '<button class="rec" data-go="' + (r.type === 'adult-talk' ? '/adult/talk/' : '/parent/rec/') + r.id + '"><div class="row"><span>' + timeStr(r.time) + '</span><span class="badge ' + (r.level || 'normal') + '">' +
