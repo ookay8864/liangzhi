@@ -127,7 +127,12 @@
   function giveStars(kid, n) {
     const r = Store.addStars(kid.id, n);
     const sc = document.getElementById('starCount');
-    if (sc) { sc.textContent = '⭐ ' + r.stars; sc.classList.remove('pop'); void sc.offsetWidth; sc.classList.add('pop'); }
+    if (sc) {
+      sc.textContent = '⭐ ' + r.stars; sc.classList.remove('pop'); void sc.offsetWidth; sc.classList.add('pop');
+      const f = document.createElement('div'); f.className = 'star-fly'; f.textContent = '+' + n + ' ⭐';
+      const b = sc.getBoundingClientRect(); f.style.left = (b.left + b.width / 2) + 'px'; f.style.top = (b.bottom + 4) + 'px';
+      document.body.appendChild(f); setTimeout(() => f.remove(), 1300);
+    }
     if (r.special) celebrate(r.special, '集滿 10 顆星，得到一張特別貼紙！');
   }
   function celebrate(sticker, text) {
@@ -550,7 +555,9 @@
     let selected = Store.get(verKey, [versions[0].id]).filter(id => versions.some(v => v.id === id)).slice(0, maxPick);
     if (!selected.length) selected = [versions[0].id];
     let msgs = [];
-    let sillyCount = 0, record = null, busy = false, paused = false, summarizedAt = 0, saved = false, closed = false;
+    let sillyCount = 0, record = null, busy = false, paused = false, summarizedAt = 0, saved = false, closed = false, chatStars = 0;
+    const CHAT_STAR_MAX = 3; // 每次聊天最多給 3 顆星
+    const chatStar = () => { if (chatStars < CHAT_STAR_MAX) { chatStars++; giveStars(kid, 1); } };
     if (resumeId) {
       record = Store.records().find(r => r.id === resumeId) || null;
       if (record) {
@@ -705,9 +712,9 @@
       if (main) comp.inp.setAttribute('placeholder', Lang.conv(isKid ? '還想說什麼嗎？寫下來或用鍵盤的 🎤 說' : '繼續說說你的想法…'));
       if (main && !isKid && saved) keep();
       closed = !!(main && main.closing);
-      if (main && isKid && main.closing && !main.silly) { giveStars(kid, 1); palHappy(kid, '謝謝你跟我說！'); }
+      if (main && isKid && main.closing && !main.silly) { chatStar(); palHappy(kid, '謝謝你跟我說！'); }
       if (main && isKid) {
-        if (main.silly) sillyCount++; else { sillyCount = 0; giveStars(kid, 1); }
+        if (main.silly) sillyCount++; else { sillyCount = 0; chatStar(); }
         record = saveKidRecord(kid, record, text, main, {
           messages: msgs.filter(m => m.role !== 'summary').map(m => m.role === 'user' ? { role: 'user', text: m.text } : { role: 'ai', text: (m.v[m.active] || {}).reply || '' })
         });
