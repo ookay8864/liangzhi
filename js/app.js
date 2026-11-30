@@ -108,7 +108,9 @@
     document.body.classList.toggle('has-help', !!kid && !!opts.help);
     document.body.classList.toggle('zone-kid', (opts.zone || (kid ? 'kid' : 'adult')) === 'kid');
     app.innerHTML = html + (kid && opts.help ? '<div class="helpbar"><button data-go="/kid/' + kid.id + '/help">找爸爸媽媽幫忙</button></div>' : '');
-    if (kid && !opts.noHelp && !opts.noPal) Pal.mount(kid); else Pal.unmount();
+    if (kid && !opts.noHelp && !opts.noPal) Pal.mount(kid);
+    else if (!kid && !opts.noPal && isAdultPage()) Pal.mount(ADULT);
+    else Pal.unmount();
     window.scrollTo(0, 0);
   }
   const levelName = { urgent: '需要關心', concern: '一般煩惱', normal: '聊天' };
@@ -925,19 +927,70 @@
   }
 
   // ---------- 大人首頁 ----------
+  // ---------- 大人版：陪伴夥伴＋每天心情（只給自己看，不通知任何人） ----------
+  const ADULT = { id: 'adult', name: '我', calm: true };
+  function isAdultPage() {
+    const h = location.hash.replace(/^#/, '') || '/';
+    return /^\/adult/.test(h) || (h === '/' && Store.settings().deviceMode === 'adult');
+  }
+  const AMOODS = [['good', '😊', '愉快'], ['calm', '😌', '平靜'], ['low', '😔', '低落'], ['irritated', '😤', '煩躁'], ['anxious', '😰', '焦慮'], ['tired', '😩', '疲憊']];
+  function adultMood() { return Store.records().find(r => r.type === 'adult-mood' && dayKey(r.time) === dayKey()); }
+  function adultMoodRow() {
+    const tm = adultMood();
+    const recs = Store.records().filter(r => r.type === 'adult-mood');
+    const week = [];
+    for (let i = 6; i >= 0; i--) {
+      const t = Date.now() - i * 86400000, r = recs.find(x => dayKey(x.time) === dayKey(t)), dt = new Date(t);
+      week.push('<div class="mw-d"><div class="mw-e">' + (r ? r.moodLabel.split(' ')[0] : '·') + '</div><div class="mw-l">' + (i === 0 ? '今天' : (dt.getMonth() + 1) + '/' + dt.getDate()) + '</div></div>');
+    }
+    return '<div class="amood"><div class="amood-t">今天的心情' + (tm ? '：' + esc(tm.moodLabel) : '') + ' <span class="small muted">只有你看得到</span></div>' +
+      '<div class="amood-row">' + AMOODS.map(m => '<button class="amood-b' + (tm && tm.mood === m[0] ? ' on' : '') + '" data-am="' + m[0] + '"><span>' + m[1] + '</span>' + m[2] + '</button>').join('') + '</div>' +
+      (recs.length ? '<div class="mw-row" style="margin-top:10px">' + week.join('') + '</div>' : '') + '</div>';
+  }
+  function adultPal() {
+    const old = Pal.get('adult');
+    let p = old ? JSON.parse(JSON.stringify(old)) : { type: 'stick', color: 'green', wear: {} }, savedNote = false;
+    function draw() {
+      const swatches = p.type === 'stick'
+        ? Pal.STICK_COLORS.map(c => '<button class="sw' + (p.color === c[0] ? ' on' : '') + '" data-c="' + c[0] + '" style="background:' + c[2] + '" aria-label="' + c[1] + '"></button>').join('')
+        : Pal.COLORS[p.type].map(c => '<button class="sw-cat' + (p.color === c[0] ? ' on' : '') + '" data-c="' + c[0] + '"><span class="sw-mini">' + Pal.svg({ type: p.type, color: c[0] }, 'blank') + '</span>' + c[1] + '</button>').join('');
+      render(top('陪伴夥伴', '/adult') +
+        '<div class="screen"><div class="pal-preview ' + (Pal.isAnimal(p) ? 'is-cat' : '') + '">' + Pal.svg(p, 'blank') + '</div>' +
+        '<p class="center muted small" style="margin:4px 0 0">它會在畫面下方安靜地走走、坐坐。你在打字時，它會坐在旁邊陪你。</p>' +
+        '<div class="label">夥伴</div><div class="seg seg4" id="ptype">' + Pal.TYPES.map(t => '<button data-t="' + t[0] + '" class="' + (p.type === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>' +
+        '<div class="label">顏色</div><div class="swatches">' + swatches + '</div>' +
+        '<div class="label">顯示</div><div class="seg" id="pshow"><button data-v="1" class="' + (!p.hidden ? 'on' : '') + '">陪著我</button><button data-v="0" class="' + (p.hidden ? 'on' : '') + '">先不要出現</button></div>' +
+        '<button class="btn accent" id="palDone" style="margin-top:20px">就是它了</button>' +
+        (savedNote ? '<div class="saved-note">✓ 設定好了</div><button class="btn" data-go="/adult" style="margin-top:10px">回到首頁</button>' : '') + '</div>', { noPal: true });
+      app.querySelectorAll('#ptype [data-t]').forEach(b => b.onclick = () => { if (p.type === b.dataset.t) return; p.type = b.dataset.t; p.color = Pal.DEFAULT_COLOR[p.type]; savedNote = false; draw(); });
+      app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { p.color = b.dataset.c; savedNote = false; draw(); });
+      app.querySelectorAll('#pshow [data-v]').forEach(b => b.onclick = () => { p.hidden = b.dataset.v === '0'; savedNote = false; draw(); });
+      document.getElementById('palDone').onclick = () => { p.wear = {}; Pal.save('adult', p); savedNote = true; draw(); window.scrollTo(0, document.body.scrollHeight); };
+    }
+    draw();
+  }
+
   function adultHome() {
     const adultMode = Store.settings().deviceMode === 'adult';
     const urgent = Store.records().filter(r => r.kidId && r.level === 'urgent' && !r.seen).length;
     render(top('', adultMode ? '' : '/') +
       '<div class="screen"><div class="buddy">' + lamp(48) + '<div style="padding-top:4px"><b>遇到兩難了嗎？</b><br><span class="muted">很多事沒有標準答案，我們一起想清楚。</span></div></div>' +
-      '<div style="height:12px"></div>' +
+      adultMoodRow() +
       '<button class="choice" data-go="/adult/scenes"><span class="ic" style="background:#faeeda">🎲</span><span><div class="t">情境練習</div><div class="d">從常見的兩難情境開始</div></span><span class="arrow">›</span></button>' +
       '<button class="hero-card" data-go="/adult/talk"><div class="hc-top"><span class="hc-ic">✍️</span><span class="hc-t">說出我的困境</span></div>' +
       '<div class="hc-d">寫下或說出你正在猶豫的事，我們一起想清楚</div><div class="hc-go">開始說 →</div></button>' +
       '<button class="choice" data-go="/parent"><span class="ic" style="background:#f1efe8">👨‍👩‍👦</span><span><div class="t">孩子的紀錄 <span class="lock-i">🔒</span>' + (urgent ? ' <span class="badge urgent">' + urgent + ' 則需要關心</span>' : '') + '</div><div class="d">孩子的煩惱和情境練習</div></span><span class="arrow">›</span></button>' +
       '<button class="choice" data-go="/adult/history"><span class="ic" style="background:#f1efe8">🗂️</span><span><div class="t">我的對話 <span class="lock-i">🔒</span></div><div class="d">保留的對話，可以接著聊</div></span><span class="arrow">›</span></button>' +
+      '<button class="choice" data-go="/adult/pal"><span class="ic pal-ic" style="background:#e1f5ee">' + (Pal.get('adult') ? Pal.svg(Pal.get('adult'), 'blank') : '🐾') + '</span><span><div class="t">陪伴夥伴</div><div class="d">' + (Pal.get('adult') ? (Pal.get('adult').hidden ? '目前沒有出現 · 點一下設定' : '它在下面陪著你 · 點一下換樣子') : '選一個安靜陪著你的夥伴') + '</div></span><span class="arrow">›</span></button>' +
       '<p class="small muted center" style="margin-top:20px">對話只存在這支手機上，結束時由你決定要不要保留。</p>' +
       '<div class="foot-note">' + (adultMode ? '<a href="#/kid" style="color:inherit">小孩版</a> · ' : '') + '<a href="#/about" style="color:inherit">原則與使用須知</a><br><span class="ver">版本 ' + esc(C.version) + '</span></div></div>');
+    app.querySelectorAll('[data-am]').forEach(b => b.onclick = () => {
+      const m = AMOODS.find(x => x[0] === b.dataset.am), old = adultMood();
+      const rec = old || { id: Store.uid(), type: 'adult-mood', level: 'normal', notified: true, inSummary: true };
+      Object.assign(rec, { time: Date.now(), mood: m[0], moodLabel: m[1] + ' ' + m[2], summary: '我的心情：' + m[1] + ' ' + m[2] });
+      Store.saveRecord(rec); adultHome();
+      if (['low', 'irritated', 'anxious', 'tired'].includes(m[0])) toast(m[2] + '的時候，對自己溫柔一點。想說說的話，可以點「說出我的困境」。');
+    });
   }
 
   function adultHistory() {
@@ -1265,6 +1318,7 @@
       if (p[1] === 'talk' && p[2]) return gated(() => talk('adult', null, p[2]));
       if (p[1] === 'talk') return talk('adult');
       if (p[1] === 'history') return gated(adultHistory);
+      if (p[1] === 'pal') return adultPal();
       return adultHome();
     }
     if (p[0] === 'parent') {

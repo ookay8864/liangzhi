@@ -67,7 +67,9 @@ window.Pal = (function () {
   function bump(p) { const l = level(p); p.moodDay = today(); p.mood = Math.min(2, l + 1); }
   function drankToday(p) { return p.drankDay === today(); }
   function drink(kidId) { const p = get(kidId); if (!p || drankToday(p)) return; p.drankDay = today(); bump(p); save(kidId, p); }
-  function face(p) { return moodInfo(p).face; }
+  function face(p) { return calm ? 'blank' : moodInfo(p).face; }
+  let calm = false; // 大人版：安靜陪伴，不爬牆、不翻跟斗
+  const pick = a => a[Math.floor(Math.random() * a.length)];
   const BG = 'var(--bg)', INK = '#2C2C2A';
 
   function get(kidId) { return Store.get('pal_' + kidId, null); }
@@ -220,9 +222,9 @@ window.Pal = (function () {
   }
   function mount(k) {
     const p = get(k.id);
-    if (!p) { unmount(); return; }
+    if (!p || p.hidden) { unmount(); return; }
     if (layer && kid && kid.id === k.id) { el.querySelector('.pal-art').innerHTML = svg(p, face(p)); return; }
-    unmount(); kid = k;
+    unmount(); kid = k; calm = !!k.calm;
     document.body.classList.add('has-pal');
     layer = document.createElement('div'); layer.className = 'pal-layer';
     el = document.createElement('div'); el.className = 'pal ' + (isAnimal(p) ? 'is-cat' : 'is-stick');
@@ -276,6 +278,13 @@ window.Pal = (function () {
   function wander() {
     if (!el) return;
     if (quiet) { timer = setTimeout(wander, 1500); return; }
+    if (calm) {
+      // 大人版：慢慢走，偶爾坐下休息、打個盹
+      if (Math.random() < .3) { el.classList.add('sit'); face4(Math.random() < .5 ? 'tired' : 'blank'); timer = setTimeout(() => { if (!el || quiet) return; el.classList.remove('sit'); face4(); timer = setTimeout(wander, 2000); }, 6000 + Math.random() * 6000); return; }
+      const nx = 10 + Math.random() * maxX();
+      if (Math.abs(nx - x) < 50) { timer = setTimeout(wander, 3000); return; }
+      return walkTo(nx, () => { timer = setTimeout(wander, 4000 + Math.random() * 5000); });
+    }
     if (Date.now() - lastClimb > 20000) return climb();
     if (Date.now() - lastFlip > 30000 && Date.now() - lastClimb > 6000) return somersault();
     const nx = 10 + Math.random() * maxX();
@@ -288,8 +297,8 @@ window.Pal = (function () {
     clearTimeout(timer); climbing = false;
     el.classList.remove('walk', 'climb', 'perch', 'on-left', 'on-right');
     if (y) { y = 0; pos(.6); }
-    el.classList.add('sit'); face4('blush');
-    say(['我在旁邊等你～', '慢慢寫，不急喔', '我陪著你'][Math.floor(Math.random() * 3)]);
+    el.classList.add('sit'); face4(calm ? 'blank' : 'blush');
+    say(calm ? pick(['我在這裡', '慢慢想，不急', '想好了再說']) : pick(['我在旁邊等你～', '慢慢寫，不急喔', '我陪著你']));
     timer = setTimeout(wander, 1500);
   }
   function standUp() { if (!el) return; el.classList.remove('sit'); face4(); lastClimb = Date.now(); }
@@ -315,6 +324,7 @@ window.Pal = (function () {
   }
   function pet() {
     if (!el) return;
+    if (calm) { hearts(1); show('happy', 1500); say(pick(['我在這裡陪你', '辛苦了', '深呼吸一下', '你已經很努力了'])); return; }
     jump(); hearts(2); show('blush', 1500);
     say(['嘻嘻，好癢！', '再摸一下～', '我在這裡陪你', '你好棒！'][Math.floor(Math.random() * 4)]);
   }
