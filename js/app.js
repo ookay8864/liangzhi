@@ -50,10 +50,11 @@
       '<path d="M53 74 Q60 81 67 74" fill="none" stroke="#2C2C2A" stroke-width="2.5" stroke-linecap="round"/></svg>';
   }
   // 大人版：心中一盞燈（綠色燈座），思考時光暈一明一暗
-  function lamp(size, thinking) {
+  function lamp(size, thinking, glow) {
     size = size || 44;
+    const g = glow == null ? { r: 26, o: .5 } : glow;
     return '<svg class="lamp-svg' + (thinking ? ' thinking' : '') + '" width="' + size + '" height="' + size + '" viewBox="0 0 120 120" aria-hidden="true">' +
-      '<rect width="120" height="120" rx="28" fill="#E6F4EE"/><circle class="glow" cx="60" cy="52" r="26" fill="#FAC775" opacity=".5"/>' +
+      '<rect width="120" height="120" rx="28" fill="#E6F4EE"/><circle class="glow" cx="60" cy="52" r="' + g.r + '" fill="#FAC775" opacity="' + g.o + '"/>' +
       '<circle cx="60" cy="52" r="15" fill="#EF9F27"/><rect x="51" y="72" width="18" height="7" rx="3.5" fill="#0F6E56"/>' +
       '<rect x="53" y="82" width="14" height="6" rx="3" fill="#0F6E56"/></svg>';
   }
@@ -607,6 +608,7 @@
           '<button class="btn ghost" data-go="' + base + '">回到首頁</button></div>', { kid });
         palHappy(kid, '完成了，好開心！');
       } else {
+        lightUp();
         const prefill = '情境：' + s.steps.map(x => x.story).join(' ') + '\n我的選擇：' + picks.join('、') + '\n我想多聊聊這個選擇。';
         sessionStorage.setItem('lz_prefill', prefill);
         render(top(s.title, '/adult/scenes') +
@@ -662,7 +664,8 @@
     let selected = Store.get(verKey, [versions[0].id]).filter(id => versions.some(v => v.id === id)).slice(0, maxPick);
     if (!selected.length) selected = [versions[0].id];
     let msgs = [];
-    let sillyCount = 0, record = null, busy = false, paused = false, summarizedAt = 0, saved = false, closed = false, chatStars = 0;
+    let sillyCount = 0, record = null, busy = false, paused = false, summarizedAt = 0, saved = false, closed = false, chatStars = 0, lit = false;
+    const lightOnce = () => { if (!isKid && !lit) { lit = true; lightUp(); } };
     const CHAT_STAR_MAX = 2; // 每次聊天最多給 2 顆星
     const chatStar = () => { if (chatStars < CHAT_STAR_MAX) { chatStars++; giveStars(kid, 1); } };
     if (resumeId) {
@@ -709,6 +712,7 @@
     }
     function endFlow(dest) {
       dest = dest || '/adult';
+      if (rounds() >= 3) lightOnce();
       if (saved) { keep(); guard = null; go(dest); return; }
       modal('要結束這次對話嗎？', '為了保護你的隱私，不保留的對話會直接刪除。保留的對話可以在「我的對話」裡找到（需要家長密碼），也能接著聊。', [
         { label: '保留對話', cls: 'accent', fn: () => { keep(); toast('已保留'); guard = null; go(dest); } },
@@ -775,6 +779,7 @@
       if (entry.data && record && isKid) { record.summaryCard = entry.data; Store.saveRecord(record); }
       if (entry.data && isKid) palHappy(kid, '想清楚了，好開心！');
       if (!isKid && saved) keep();
+      if (entry.data) lightOnce();
       comp.fit(); draw();
     }
     function summaryHtml(e) {
@@ -819,7 +824,8 @@
       if (main) comp.inp.setAttribute('placeholder', Lang.conv(isKid ? '還想說什麼嗎？寫下來或用鍵盤的 🎤 說' : '繼續說說你的想法…'));
       if (main && !isKid && saved) keep();
       closed = !!(main && main.closing);
-      if (main && isKid && main.closing && !main.silly) { chatStar(); palHappy(kid, '謝謝你跟我說！'); }
+      if (main && !isKid && main.closing && rounds() >= 3) lightOnce();
+          if (main && isKid && main.closing && !main.silly) { chatStar(); palHappy(kid, '謝謝你跟我說！'); }
       if (main && isKid) {
         if (main.silly) sillyCount++; else { sillyCount = 0; chatStar(); }
         record = saveKidRecord(kid, record, text, main, {
@@ -927,6 +933,16 @@
   }
 
   // ---------- 大人首頁 ----------
+  // ---------- 心燈：大人每認真想完一件事，燈就亮一點（沒有數字、沒有商店） ----------
+  const LIGHT_STAGES = [[0, '微光', '燈剛點起來，慢慢來。', 20, .25], [3, '溫暖', '你一直在照顧自己的心。', 26, .45], [10, '明亮', '想過的事，都變成了光。', 34, .65], [30, '滿室光', '這盞燈已經照亮好多地方了。', 44, .85]];
+  function lightStage() { const n = Store.get('adult_light', 0) || 0; let st = LIGHT_STAGES[0]; LIGHT_STAGES.forEach(x => { if (n >= x[0]) st = x; }); return st; }
+  function lightUp() {
+    const before = lightStage()[1];
+    Store.set('adult_light', (Store.get('adult_light', 0) || 0) + 1);
+    const after = lightStage();
+    toast(after[1] !== before ? '🪔 心燈變成「' + after[1] + '」了。' + after[2] : '🪔 心燈亮了一點');
+  }
+
   // ---------- 大人版：陪伴夥伴＋每天心情（只給自己看，不通知任何人） ----------
   const ADULT = { id: 'adult', name: '我', calm: true };
   function isAdultPage() {
@@ -974,7 +990,8 @@
     const adultMode = Store.settings().deviceMode === 'adult';
     const urgent = Store.records().filter(r => r.kidId && r.level === 'urgent' && !r.seen).length;
     render(top('', adultMode ? '' : '/') +
-      '<div class="screen"><div class="buddy">' + lamp(48) + '<div style="padding-top:4px"><b>遇到兩難了嗎？</b><br><span class="muted">很多事沒有標準答案，我們一起想清楚。</span></div></div>' +
+      '<div class="screen"><div class="buddy">' + lamp(48, false, { r: lightStage()[3], o: lightStage()[4] }) + '<div style="padding-top:4px"><b>遇到兩難了嗎？</b><br><span class="muted">很多事沒有標準答案，我們一起想清楚。</span></div></div>' +
+      '<button class="light-row" id="lightInfo">🪔 心燈・' + lightStage()[1] + ' <span class="muted small">' + lightStage()[2] + '</span></button>' +
       adultMoodRow() +
       '<button class="choice" data-go="/adult/scenes"><span class="ic" style="background:#faeeda">🎲</span><span><div class="t">情境練習</div><div class="d">從常見的兩難情境開始</div></span><span class="arrow">›</span></button>' +
       '<button class="hero-card" data-go="/adult/talk"><div class="hc-top"><span class="hc-ic">✍️</span><span class="hc-t">說出我的困境</span></div>' +
@@ -984,6 +1001,7 @@
       '<button class="choice" data-go="/adult/pal"><span class="ic pal-ic" style="background:#e1f5ee">' + (Pal.get('adult') ? Pal.svg(Pal.get('adult'), 'blank') : '🐾') + '</span><span><div class="t">陪伴夥伴</div><div class="d">' + (Pal.get('adult') ? (Pal.get('adult').hidden ? '目前沒有出現 · 點一下設定' : '它在下面陪著你 · 點一下換樣子') : '選一個安靜陪著你的夥伴') + '</div></span><span class="arrow">›</span></button>' +
       '<p class="small muted center" style="margin-top:20px">對話只存在這支手機上，結束時由你決定要不要保留。</p>' +
       '<div class="foot-note">' + (adultMode ? '<a href="#/kid" style="color:inherit">小孩版</a> · ' : '') + '<a href="#/about" style="color:inherit">原則與使用須知</a><br><span class="ver">版本 ' + esc(C.version) + '</span></div></div>');
+    document.getElementById('lightInfo').onclick = () => modal('心燈', '每次認真想完一件事，心燈就會亮一點：\n・一次對話聊了 3 輪以上，結束時\n・按了「整理我的思考」\n・做完一個情境練習\n一次對話最多亮一次。不用數，只要慢慢讓它變亮就好。', [{ label: '知道了', cls: 'accent' }]);
     app.querySelectorAll('[data-am]').forEach(b => b.onclick = () => {
       const m = AMOODS.find(x => x[0] === b.dataset.am), old = adultMood();
       const rec = old || { id: Store.uid(), type: 'adult-mood', level: 'normal', notified: true, inSummary: true };
