@@ -300,12 +300,24 @@
         '<p class="small muted center" style="margin:8px 0 0">玩完情境卡、跟轉轉說完煩惱，夥伴也會變開心喔！</p>' +
         '<div class="label">現在的裝備</div><div class="worn">' + (worn.length ? worn.map(it => '<span class="worn-tag">' + it.icon + ' ' + it.name + '</span>').join('') : '<span class="small muted">還沒有穿戴，從下面選一件吧</span>') + '</div>' +
         '<div class="label">免費裝備</div><div class="items">' + Pal.freeFor(p).map(it => itemBtn(it, true)).join('') + '</div>' +
+        '<div class="label">⭐ 星星商店 <span class="cnt">可以用 ' + Pal.wallet(kid.id) + ' 顆星</span></div><div class="items">' + Pal.SHOP.map(it => {
+          const own = (p.owned || []).includes(it.id), on = w[it.slot] === it.id;
+          if (own) return '<button class="item' + (on ? ' on' : '') + '" data-it="' + it.id + '"><span class="item-ic">' + it.icon + '</span><span>' + it.name + '</span><span class="item-d">' + (on ? '穿戴中' : '點一下穿上') + '</span></button>';
+          const can = Pal.wallet(kid.id) >= it.price;
+          return '<button class="item shop' + (can ? '' : ' locked') + '" data-buy="' + it.id + '"' + (can ? '' : ' disabled') + '><span class="item-ic">' + it.icon + '</span><span>' + it.name + '</span><span class="item-d">⭐ ' + it.price + (can ? ' 買' : '') + '</span></button>';
+        }).join('') + '</div>' +
         '<div class="label">解鎖裝備（讓夥伴開心就能解鎖）</div><div class="items">' + Pal.ITEMS.map(it => itemBtn(it, n >= it.need, '再開心 ' + (it.need - n) + ' 次')).join('') + '</div>' +
         '<button class="btn" data-go="/kid/' + kid.id + '/palset?from=pal" style="margin-top:16px">換夥伴或顏色</button>' +
         '<button class="btn accent" id="palDone" style="margin-top:10px">好了</button></div>', { kid, noPal: true });
       app.querySelectorAll('[data-it]').forEach(b => b.onclick = () => {
         const it = Pal.ALL.find(x => x.id === b.dataset.it); p.wear = p.wear || {};
         p.wear[it.slot] = p.wear[it.slot] === it.id ? '' : it.id; Pal.save(kid.id, p); draw();
+      });
+      app.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
+        const it = Pal.SHOP.find(x => x.id === b.dataset.buy);
+        modal('要買' + it.name + '嗎？', '要用 ' + it.price + ' 顆星買「' + it.name + '」給你的夥伴。買了就會馬上穿上喔！', [
+          { label: '⭐ 買！', cls: 'accent', fn: () => { if (Pal.buy(kid.id, it.id)) { draw('drink'); celebrate(it.icon, '你的夥伴有新裝備了：' + it.name + '！'); } } },
+          { label: '再想想' }]);
       });
       const wb = document.getElementById('water');
       if (wb && !drank) wb.onclick = () => { Pal.drink(kid.id); draw('drink'); };
@@ -323,7 +335,14 @@
     render(top('我的貼紙冊', '/kid/' + kid.id, starPill(kid)) +
       '<div class="screen"><p class="muted small">第一次完成一張情境卡或挑戰版，可以得到一張一般貼紙。重玩可以得到星星，每集滿 10 顆星換一張特別貼紙！</p>' +
       '<div class="label">特別貼紙 <span class="cnt">' + new Set(have.filter(h => h.kind === 'special').map(h => h.s)).size + ' / ' + STICKERS.special.length + '</span></div><div class="book">' + slots(STICKERS.special, 'special') + '</div>' +
-      '<div class="label">一般貼紙 <span class="cnt">' + new Set(have.filter(h => h.kind === 'normal').map(h => h.s)).size + ' / ' + STICKERS.normal.length + '</span></div><div class="book">' + slots(STICKERS.normal, 'normal') + '</div>' +
+      STICKER_BOOKS.map((b, i) => {
+        const got = s => have.some(h => h.s === s && h.kind === 'normal' && (h.book || 1) === b.id);
+        const n = b.normal.filter(got).length;
+        const prevFull = i === 0 || STICKER_BOOKS[i - 1].normal.every(s => have.some(h => h.s === s && h.kind === 'normal' && (h.book || 1) === STICKER_BOOKS[i - 1].id));
+        return '<div class="label">' + esc(b.name) + ' <span class="cnt">' + n + ' / ' + b.normal.length + '</span></div>' +
+          (prevFull || n ? '<div class="book">' + b.normal.map(s => '<div class="slot' + (got(s) ? ' got' : '') + '">' + (got(s) ? s : '?') + '</div>').join('') + '</div>'
+            : '<div class="book-lock">🔒 集滿上一冊就會打開</div>');
+      }).join('') +
       '<p class="small muted center" style="margin-top:16px">下一張特別貼紙還差 ' + (10 - Store.stars(kid.id) % 10) + ' 顆星</p></div>', { kid });
   }
 
@@ -489,6 +508,8 @@
           return;
         }
         const sticker = Store.addSticker(kid.id, 'normal');
+        const bookDone = Store._bookDone;
+        if (bookDone) setTimeout(() => celebrate('📖', '你集滿了' + bookDone.name + '！' + (STICKER_BOOKS.some(b => b.id === bookDone.id + 1) ? '下一冊開始囉！' : '')), 1800);
         Store.saveRecord({ id: Store.uid(), type: 'kid-scene', kidId: kid.id, kidName: kid.name, time: Date.now(), level: 'normal', summary: '玩了情境「' + s.title + '」', picks: picks.map((p, i) => p + (follows[i] ? '（想一想：' + follows[i] + '）' : '')) });
         render(top('', base + '/scenes', starPill(kid)) +
           '<div class="screen center"><div class="sticker-big pop">' + sticker + '</div>' +

@@ -452,3 +452,7 @@ details.rec-open[open] { border-color: var(--accent); }
 
 .star-fly { position: fixed; transform: translateX(-50%); z-index: 60; font-weight: 700; color: #BA7517; font-size: 16px; pointer-events: none; animation: starFly 1.3s ease-out forwards; }
 @keyframes starFly { 0% { opacity: 0; transform: translate(-50%, 18px) scale(.6); } 25% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } 70% { opacity: 1; transform: translate(-50%, -6px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -20px); } }
+
+.book-lock { text-align: center; padding: 22px 10px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--muted); font-size: 14px; }
+.item.shop .item-d { color: #854F0B; font-weight: 600; }
+.item.shop.locked .item-d { color: var(--muted); font-weight: 400; }

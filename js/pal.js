@@ -22,6 +22,15 @@ window.Pal = (function () {
     { id: 'shades', name: '酷墨鏡', need: 20, slot: 'face', icon: '🕶️' },
     { id: 'wings', name: '小翅膀', need: 25, slot: 'wings', icon: '🪽' }
   ];
+  // 星星商店：用星星買（不影響特別貼紙的計算）
+  const SHOP = [
+    { id: 'bowtie', name: '領結', price: 10, slot: 'neck', icon: '🎗️' },
+    { id: 'flower', name: '小花', price: 12, slot: 'head', icon: '🌸' },
+    { id: 'wizard', name: '魔法帽', price: 15, slot: 'head', icon: '🧙' },
+    { id: 'helmet', name: '太空頭盔', price: 20, slot: 'head', icon: '👨‍🚀' },
+    { id: 'cape', name: '超人披風', price: 25, slot: 'cape', icon: '🦸' },
+    { id: 'dinohat', name: '恐龍帽', price: 30, slot: 'head', icon: '🦖' }
+  ];
   // 免費裝備（一開始就能穿）；cat/stick 標示只給某種夥伴
   const FREE = [
     { id: 'cap', name: '棒球帽', slot: 'head', icon: '🧢' },
@@ -30,7 +39,7 @@ window.Pal = (function () {
     { id: 'bell', name: '鈴鐺項圈', slot: 'neck', icon: '🔔', only: 'animal' },
     { id: 'glasses', name: '圓眼鏡', slot: 'face', icon: '👓' }
   ];
-  const ALL = FREE.concat(ITEMS);
+  const ALL = FREE.concat(ITEMS, SHOP);
   function fits(it, p) { return !it.only || it.only === p.type || (it.only === 'animal' && isAnimal(p)); }
   function freeFor(p) { return FREE.filter(it => fits(it, p)); }
   function fixWear(p) { const w = p.wear || {}; Object.keys(w).forEach(k => { const it = ALL.find(x => x.id === w[k]); if (it && !fits(it, p)) w[k] = ''; }); p.wear = w; return p; }
@@ -43,6 +52,17 @@ window.Pal = (function () {
     { name: '還不錯', icon: '🙂', face: 'blank', short: '它今天還不錯喔', say: ['今天還不錯喔！', '謝謝你來看我', '再陪我一下下'] },
     { name: '很開心', icon: '😄', face: 'happy', short: '它今天很開心！', say: ['謝謝你陪我！我好開心！', '你是最棒的朋友！', '今天好快樂～'] }
   ];
+  // 可以花的星星 = 總共拿到的 − 商店花掉的
+  function wallet(kidId) { return Store.stars(kidId) - (Store.get('spent_' + kidId, 0) || 0); }
+  function buy(kidId, id) {
+    const it = SHOP.find(x => x.id === id), p = get(kidId);
+    if (!it || !p) return false;
+    p.owned = p.owned || [];
+    if (p.owned.includes(id) || wallet(kidId) < it.price) return false;
+    Store.set('spent_' + kidId, (Store.get('spent_' + kidId, 0) || 0) + it.price);
+    p.owned.push(id); p.wear = p.wear || {}; p.wear[it.slot] = id; save(kidId, p);
+    return true;
+  }
   function moodInfo(p) { const l = level(p), m = MOODS[l]; return { level: l, name: m.name, icon: m.icon, face: m.face, short: m.short, say: m.say[Math.floor(Math.random() * m.say.length)] }; }
   function bump(p) { const l = level(p); p.moodDay = today(); p.mood = Math.min(2, l + 1); }
   function drankToday(p) { return p.drankDay === today(); }
@@ -64,6 +84,7 @@ window.Pal = (function () {
     }
     const [hx, hy] = head;
     const eyes = eyesAt || [[24, 17], [36, 17]];
+    if (w.cape === 'cape') { const cp = isAnimal(p) ? '<path d="M36 34 L70 36 L76 58 L40 56 Z" fill="#E24B4A" stroke="#A32D2D" stroke-width="1"/>' : '<path d="M27 37 L33 37 L52 66 L42 72 Z" fill="#E24B4A" stroke="#A32D2D" stroke-width="1"/>'; s = cp + s; }
     if (w.wings === 'wings') { const [wx, wy] = isAnimal(p) ? [50, 34] : [30, 46];
       s = '<g opacity=".9"><path d="M' + wx + ' ' + wy + ' Q' + (wx - 20) + ' ' + (wy - 16) + ' ' + (wx - 16) + ' ' + (wy + 4) + ' Z" fill="#B5D4F4" stroke="#378ADD" stroke-width="1.2"/><path d="M' + wx + ' ' + wy + ' Q' + (wx + 20) + ' ' + (wy - 16) + ' ' + (wx + 16) + ' ' + (wy + 4) + ' Z" fill="#B5D4F4" stroke="#378ADD" stroke-width="1.2"/></g>' + s; }
     if (w.face === 'glasses' || w.face === 'shades') { const f = w.face === 'shades' ? '#2C2C2A' : 'none';
@@ -75,6 +96,11 @@ window.Pal = (function () {
     if (w.neck === 'bell') s += '<path d="M' + (neck[0] - 12) + ' ' + (neck[1] - 4) + ' Q' + neck[0] + ' ' + (neck[1] + 4) + ' ' + (neck[0] + 4) + ' ' + (neck[1] - 6) + '" fill="none" stroke="#E24B4A" stroke-width="3" stroke-linecap="round"/><circle cx="' + (neck[0] - 3) + '" cy="' + (neck[1] + 2) + '" r="3.5" fill="#EF9F27" stroke="#BA7517" stroke-width="1"/>';
     if (w.head === 'cap') s += '<path d="M' + (hx - 13) + ' ' + (hy + 9) + ' Q' + (hx - 12) + ' ' + (hy - 6) + ' ' + hx + ' ' + (hy - 6) + ' Q' + (hx + 12) + ' ' + (hy - 6) + ' ' + (hx + 13) + ' ' + (hy + 9) + ' Z" fill="#185FA5"/><path d="M' + (hx + 6) + ' ' + (hy + 9) + ' L' + (hx + 22) + ' ' + (hy + 10) + '" stroke="#0C447C" stroke-width="3.5" stroke-linecap="round"/>';
     if (w.head === 'hat') s += '<path d="M' + (hx - 9) + ' ' + (hy + 2) + ' L' + hx + ' ' + (hy - 18) + ' L' + (hx + 9) + ' ' + (hy + 2) + ' Z" fill="#7F77DD"/><circle cx="' + hx + '" cy="' + (hy - 19) + '" r="3" fill="#EF9F27"/><circle cx="' + (hx - 2) + '" cy="' + (hy - 6) + '" r="1.6" fill="#fff"/><circle cx="' + (hx + 3) + '" cy="' + (hy - 1) + '" r="1.6" fill="#fff"/>';
+    if (w.neck === 'bowtie') s += '<g transform="translate(' + neck[0] + ' ' + (neck[1] + 1) + ')"><path d="M0 0 L-7 -5 L-7 5 Z M0 0 L7 -5 L7 5 Z" fill="#185FA5"/><circle r="2.2" fill="#378ADD"/></g>';
+    if (w.head === 'flower') s += '<g transform="translate(' + (hx + 9) + ' ' + (hy + 3) + ')">' + [0, 72, 144, 216, 288].map(a => '<circle cx="' + (4 * Math.cos(a * Math.PI / 180)).toFixed(1) + '" cy="' + (4 * Math.sin(a * Math.PI / 180)).toFixed(1) + '" r="3" fill="#ED93B1"/>').join('') + '<circle r="2.4" fill="#EF9F27"/></g>';
+    if (w.head === 'wizard') s += '<path d="M' + (hx - 14) + ' ' + (hy + 4) + ' L' + (hx + 14) + ' ' + (hy + 4) + ' L' + (hx + 3) + ' ' + (hy - 22) + ' Z" fill="#3C3489"/><rect x="' + (hx - 16) + '" y="' + (hy + 2) + '" width="32" height="4" rx="2" fill="#534AB7"/><circle cx="' + (hx + 1) + '" cy="' + (hy - 8) + '" r="2" fill="#FAC775"/><circle cx="' + (hx - 4) + '" cy="' + (hy - 1) + '" r="1.4" fill="#FAC775"/>';
+    if (w.head === 'helmet') s += '<circle cx="' + hx + '" cy="' + (hy + 15) + '" r="19" fill="#B5D4F4" fill-opacity=".35" stroke="#378ADD" stroke-width="2"/><path d="M' + (hx - 12) + ' ' + (hy + 3) + ' Q' + hx + ' ' + (hy - 3) + ' ' + (hx + 12) + ' ' + (hy + 3) + '" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="' + hx + '" cy="' + (hy - 5) + '" r="2" fill="#E24B4A"/>';
+    if (w.head === 'dinohat') s += '<path d="M' + (hx - 14) + ' ' + (hy + 8) + ' Q' + (hx - 14) + ' ' + (hy - 6) + ' ' + hx + ' ' + (hy - 6) + ' Q' + (hx + 14) + ' ' + (hy - 6) + ' ' + (hx + 14) + ' ' + (hy + 8) + ' Z" fill="#639922"/><path d="M' + (hx - 9) + ' ' + (hy - 3) + ' l3 -7 l3 6 l3 -8 l3 8 l3 -7 l3 7" fill="#97C459" stroke="#3B6D11" stroke-width="1" stroke-linejoin="round"/><circle cx="' + (hx - 6) + '" cy="' + (hy + 2) + '" r="1.6" fill="#fff"/><circle cx="' + (hx + 6) + '" cy="' + (hy + 2) + '" r="1.6" fill="#fff"/>';
     if (w.head === 'crown') s += '<path d="M' + (hx - 11) + ' ' + (hy + 2) + ' L' + (hx - 11) + ' ' + (hy - 9) + ' L' + (hx - 5) + ' ' + (hy - 3) + ' L' + hx + ' ' + (hy - 12) + ' L' + (hx + 5) + ' ' + (hy - 3) + ' L' + (hx + 11) + ' ' + (hy - 9) + ' L' + (hx + 11) + ' ' + (hy + 2) + ' Z" fill="#EF9F27" stroke="#BA7517" stroke-width="1"/>';
     if (w.head === 'bow') s += '<g transform="translate(' + (hx + 8) + ' ' + (hy + 1) + ')"><path d="M0 0 L-8 -6 L-8 6 Z M0 0 L8 -6 L8 6 Z" fill="#D4537E"/><circle r="2.6" fill="#ED93B1"/></g>';
     return s;
@@ -312,5 +338,5 @@ window.Pal = (function () {
   document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('textarea, input')) { quiet = true; sitDown(); } });
   document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches('textarea, input')) { quiet = false; standUp(); } });
 
-  return { STICK_COLORS, CAT_COLORS, HAMSTER_COLORS, RAT_COLORS, TYPES, COLORS, DEFAULT_COLOR, isAnimal, ITEMS, FREE, ALL, fits, freeFor, fixWear, moodInfo, drankToday, drink, get, save, svg, mount, unmount, happy };
+  return { SHOP, wallet, buy, STICK_COLORS, CAT_COLORS, HAMSTER_COLORS, RAT_COLORS, TYPES, COLORS, DEFAULT_COLOR, isAnimal, ITEMS, FREE, ALL, fits, freeFor, fixWear, moodInfo, drankToday, drink, get, save, svg, mount, unmount, happy };
 })();

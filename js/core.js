@@ -44,9 +44,23 @@ window.Store = (function () {
     stickers(kidId) { return get('stickers_' + kidId, []); },
     addSticker(kidId, kind) {
       const have = this.stickers(kidId);
-      const pool = STICKERS[kind].filter(s => !have.some(h => h.s === s));
-      const s = (pool.length ? pool : STICKERS[kind])[Math.floor(Math.random() * (pool.length || STICKERS[kind].length))];
-      have.push({ s, kind, time: Date.now() }); set('stickers_' + kidId, have);
+      let list = STICKERS[kind], book = 0, done = null;
+      // 一般貼紙按冊收集：這一冊集滿了才換下一冊
+      if (kind === 'normal' && window.STICKER_BOOKS) {
+        const has = (b, s) => have.some(h => h.s === s && h.kind === 'normal' && (h.book || 1) === b.id);
+        let bi = STICKER_BOOKS.findIndex(b => b.normal.some(s => !has(b, s)));
+        if (bi < 0) bi = STICKER_BOOKS.length - 1;
+        const b = STICKER_BOOKS[bi]; book = b.id;
+        list = b.normal.filter(s => !has(b, s));
+        if (!list.length) list = b.normal;
+        else if (list.length === 1) done = b;
+      } else {
+        const pool = list.filter(s => !have.some(h => h.s === s && h.kind === kind));
+        if (pool.length) list = pool;
+      }
+      const s = list[Math.floor(Math.random() * list.length)];
+      have.push(book ? { s, kind, book, time: Date.now() } : { s, kind, time: Date.now() }); set('stickers_' + kidId, have);
+      this._bookDone = done;
       return s;
     },
     played(kidId) { return get('played_' + kidId, []); },
