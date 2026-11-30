@@ -111,8 +111,8 @@
     app.innerHTML = html + (kid && opts.help ? '<div class="helpbar"><button data-go="/kid/' + kid.id + '/help">找爸爸媽媽幫忙</button></div>' : '');
     if (kid && !opts.noHelp && !opts.noPal) Pal.mount(kid);
     else if (!kid && !opts.noPal && isAdultPage()) Pal.mount(ADULT);
-    if (typeof fullLight === 'function') fullLight();
     else Pal.unmount();
+    fullLight();
     window.scrollTo(0, 0);
   }
   const levelName = { urgent: '需要關心', concern: '一般煩惱', normal: '聊天' };
