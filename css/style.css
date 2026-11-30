@@ -442,3 +442,10 @@ details.rec-open[open] { border-color: var(--accent); }
 .link-btn { display: block; margin: 8px 0 0 auto; color: var(--muted); font-size: 14px; background: none; border: none; }
 
 .foot-note .ver { font-size: 12px; opacity: .7; }
+
+.card-wrap { margin-bottom: 10px; }
+.card-wrap .choice { margin-bottom: 0; }
+.ch-btn { display: block; width: calc(100% - 24px); margin: -2px 12px 0; padding: 9px 12px; text-align: left; font-size: 14px; font-weight: 600; color: #854F0B; background: #FAEEDA; border-radius: 0 0 14px 14px; }
+.ch-btn.done { color: var(--muted); background: var(--bg); font-weight: 400; }
+.new-tag { font-size: 11px; background: var(--accent); color: #fff; border-radius: 8px; padding: 1px 6px; vertical-align: 2px; }
+.label .cnt { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 6px; }

@@ -316,9 +316,9 @@
       return '<div class="slot' + (got ? ' got' : '') + (kind === 'special' ? ' sp' : '') + '">' + (got ? s : '?') + '</div>';
     }).join('');
     render(top('我的貼紙冊', '/kid/' + kid.id, starPill(kid)) +
-      '<div class="screen"><p class="muted small">完成一張情境卡，就能得到一張貼紙。集滿 10 顆星，可以換一張特別貼紙！</p>' +
-      '<div class="label">特別貼紙</div><div class="book">' + slots(STICKERS.special, 'special') + '</div>' +
-      '<div class="label">一般貼紙</div><div class="book">' + slots(STICKERS.normal, 'normal') + '</div>' +
+      '<div class="screen"><p class="muted small">第一次完成一張情境卡或挑戰版，可以得到一張一般貼紙。重玩可以得到星星，每集滿 10 顆星換一張特別貼紙！</p>' +
+      '<div class="label">特別貼紙 <span class="cnt">' + new Set(have.filter(h => h.kind === 'special').map(h => h.s)).size + ' / ' + STICKERS.special.length + '</span></div><div class="book">' + slots(STICKERS.special, 'special') + '</div>' +
+      '<div class="label">一般貼紙 <span class="cnt">' + new Set(have.filter(h => h.kind === 'normal').map(h => h.s)).size + ' / ' + STICKERS.normal.length + '</span></div><div class="book">' + slots(STICKERS.normal, 'normal') + '</div>' +
       '<p class="small muted center" style="margin-top:16px">下一張特別貼紙還差 ' + (10 - Store.stars(kid.id) % 10) + ' 顆星</p></div>', { kid });
   }
 
@@ -329,15 +329,24 @@
     const played = kid ? Store.played(kid.id) : [];
     render(top(kind === 'kid' ? '選一張情境卡' : '情境練習', base) +
       '<div class="screen">' + (kind === 'adult' ? '<p class="muted small">每個情境都沒有標準答案。選一個最接近你的想法，或寫下你自己的做法。</p>' : '') +
-      list.map(s => '<button class="choice" data-go="' + base + '/scene/' + s.id + '">' +
-        (s.icon ? '<span class="ic" style="background:#faeeda">' + s.icon + '</span>' : '') +
-        '<span><div class="t">' + esc(s.title) + '</div><div class="d">' + s.steps.length + ' 關' + (played.includes(s.id) ? ' · 玩過了 ✓' : '') + '</div></span><span class="arrow">›</span></button>').join('') +
+      (kid ? '<p class="muted small" style="margin:0 0 10px">已經玩過 ' + list.filter(s => played.includes(s.id)).length + ' / ' + list.length + ' 張 · 玩過的卡會出現 ⭐ 挑戰版</p>' : '') +
+      // 沒玩過的排前面，方便找新卡
+      list.slice().sort((a, b) => (played.includes(a.id) ? 1 : 0) - (played.includes(b.id) ? 1 : 0)).map(s => {
+        const done = played.includes(s.id), ch = kid && done && window.KID_CHALLENGES && KID_CHALLENGES[s.id], chDone = played.includes(s.id + '~c');
+        return '<div class="card-wrap"><button class="choice" data-go="' + base + '/scene/' + s.id + '">' +
+          (s.icon ? '<span class="ic" style="background:#faeeda">' + s.icon + '</span>' : '') +
+          '<span><div class="t">' + esc(s.title) + (kid && !done ? ' <span class="new-tag">新</span>' : '') + '</div><div class="d">' + s.steps.length + ' 關' + (done ? ' · 玩過了 ✓' : '') + '</div></span><span class="arrow">›</span></button>' +
+          (ch ? '<button class="ch-btn' + (chDone ? ' done' : '') + '" data-go="' + base + '/scene/' + s.id + '~c">⭐ 挑戰版' + (chDone ? ' · 完成了 ✓' : ' · 可以拿新貼紙') + '</button>' : '') + '</div>';
+      }).join('') +
       '</div>', kid ? { kid } : null);
   }
 
   // ---------- 情境遊玩 ----------
   function scenePlay(kind, kid, sid) {
-    const s = SCENARIOS[kind].find(x => x.id === sid);
+    // 「~c」結尾是挑戰版：同一個故事，比較難的情況
+    const isCh = /~c$/.test(sid || ''), baseId = (sid || '').replace(/~c$/, '');
+    const s0 = SCENARIOS[kind].find(x => x.id === baseId);
+    const s = s0 && isCh ? (window.KID_CHALLENGES && KID_CHALLENGES[baseId] ? Object.assign({}, s0, { id: baseId + '~c', title: s0.title + '・挑戰版', steps: [KID_CHALLENGES[baseId]] }) : null) : s0;
     const isKid = kind === 'kid';
     if (!s) return go(isKid ? '/kid/' + kid.id + '/scenes' : '/adult/scenes');
     const base = isKid ? '/kid/' + kid.id : '/adult';
@@ -459,13 +468,28 @@
 
     function finish() {
       if (isKid) {
+        // 第一次完成才給貼紙；重玩只有星星（每一關已經給過）
+        const first = !Store.played(kid.id).includes(s.id);
         Store.markPlayed(kid.id, s.id);
+        if (!first) {
+          Store.saveRecord({ id: Store.uid(), type: 'kid-scene', kidId: kid.id, kidName: kid.name, time: Date.now(), level: 'normal', summary: '又玩了一次情境「' + s.title + '」', picks: picks.map((p, i) => p + (follows[i] ? '（想一想：' + follows[i] + '）' : '')) });
+          const msg = '又玩了一次！' + (earned ? '你得到 ' + earned + ' 顆星。' : '') + (isCh ? '' : '試試看「挑戰版」，可以拿到新貼紙喔！');
+          render(top('', base + '/scenes', starPill(kid)) +
+            '<div class="screen center"><div class="sticker-big pop">⭐</div><h2 style="margin:8px 0">又完成一次！</h2><p class="muted">' + esc(msg) + '</p>' +
+            '<div style="margin:6px 0 24px">' + speakBtn(msg) + '</div>' +
+            (!isCh && KID_CHALLENGES[baseId] ? '<button class="btn accent" data-go="' + base + '/scene/' + baseId + '~c">⭐ 玩挑戰版</button>' : '') +
+            '<button class="btn" data-go="' + base + '/scenes">選別張卡</button>' +
+            '<button class="btn ghost" data-go="' + base + '">回到首頁</button></div>', { kid });
+          palHappy(kid, '又完成了！');
+          return;
+        }
         const sticker = Store.addSticker(kid.id, 'normal');
         Store.saveRecord({ id: Store.uid(), type: 'kid-scene', kidId: kid.id, kidName: kid.name, time: Date.now(), level: 'normal', summary: '玩了情境「' + s.title + '」', picks: picks.map((p, i) => p + (follows[i] ? '（想一想：' + follows[i] + '）' : '')) });
         render(top('', base + '/scenes', starPill(kid)) +
           '<div class="screen center"><div class="sticker-big pop">' + sticker + '</div>' +
           '<h2 style="margin:8px 0">完成了！</h2><p class="muted">你得到一張新貼紙' + (earned ? '和 ' + earned + ' 顆星' : '') + '。<br>會為別人著想的你，好棒！</p>' +
           '<div style="margin:6px 0 24px">' + speakBtn('完成了！你得到一張新貼紙。會為別人著想的你，好棒！') + '</div>' +
+          (!isCh && KID_CHALLENGES[baseId] ? '<button class="btn accent" data-go="' + base + '/scene/' + baseId + '~c">⭐ 解鎖了挑戰版！去玩</button>' : '') +
           '<button class="btn" data-go="' + base + '/scenes">再玩一張</button>' +
           '<button class="btn ghost" data-go="' + base + '/stickers">看我的貼紙冊</button>' +
           '<button class="btn ghost" data-go="' + base + '">回到首頁</button></div>', { kid });
