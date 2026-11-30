@@ -467,3 +467,11 @@ details.rec-open[open] { border-color: var(--accent); }
 .mood-week { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; }
 .mw-row { display: flex; justify-content: space-between; margin-top: 6px; }
 .mw-d { text-align: center; flex: 1; } .mw-e { font-size: 22px; } .mw-l { font-size: 11px; color: var(--muted); }
+
+button.stars { border: none; cursor: pointer; }
+.shop-entry { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin: 14px 0 0; padding: 12px 14px; border-radius: var(--radius); background: #FAEEDA; border: 1px solid #FAC775; color: #633806; }
+.shop-entry .se-ic { font-size: 28px; } .shop-entry .arrow { margin-left: auto; font-size: 22px; }
+.shop-entry .muted { color: #854F0B; }
+.shop-head { display: flex; align-items: center; justify-content: center; gap: 24px; margin: 4px 0 10px; }
+.shop-head .pal-preview { margin: 0; }
+.shop-wallet { font-size: 30px; font-weight: 700; color: #BA7517; }

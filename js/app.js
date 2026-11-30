@@ -123,7 +123,8 @@
     }).join('') + '</div>';
   }
   function parseFeel(arr) { return (arr || []).map(s => { const [who, mood, text] = s.split('|'); return { who, mood, text }; }); }
-  function starPill(kid) { return '<span class="stars" id="starCount">⭐ ' + Store.stars(kid.id) + '</span>'; }
+  // 右上角的星星：點一下進星星商店（顯示總共拿到的星星）
+  function starPill(kid) { return '<button class="stars" id="starCount" data-go="/kid/' + kid.id + '/shop" aria-label="星星商店">⭐ ' + Store.stars(kid.id) + '</button>'; }
   function giveStars(kid, n) {
     const r = Store.addStars(kid.id, n);
     const sc = document.getElementById('starCount');
@@ -344,13 +345,9 @@
         '<button class="btn water" id="water"' + (drank ? ' disabled' : '') + '>' + (drank ? '💧 今天喝過水了，明天再來' : '💧 給它喝一口水') + '</button>' +
         '<p class="small muted center" style="margin:8px 0 0">玩完情境卡、跟轉轉說完煩惱，夥伴也會變開心喔！</p>' +
         '<div class="label">現在的裝備</div><div class="worn">' + (worn.length ? worn.map(it => '<span class="worn-tag">' + it.icon + ' ' + it.name + '</span>').join('') : '<span class="small muted">還沒有穿戴，從下面選一件吧</span>') + '</div>' +
+        '<button class="shop-entry" data-go="/kid/' + kid.id + '/shop"><span class="se-ic">🛍️</span><span><b>星星商店</b><br><span class="small muted">你有 ' + Pal.wallet(kid.id) + ' 顆星可以用</span></span><span class="arrow">›</span></button>' +
         '<div class="label">免費裝備</div><div class="items">' + Pal.freeFor(p).map(it => itemBtn(it, true)).join('') + '</div>' +
-        '<div class="label">⭐ 星星商店 <span class="cnt">可以用 ' + Pal.wallet(kid.id) + ' 顆星</span></div><div class="items">' + Pal.SHOP.map(it => {
-          const own = (p.owned || []).includes(it.id), on = w[it.slot] === it.id;
-          if (own) return '<button class="item' + (on ? ' on' : '') + '" data-it="' + it.id + '"><span class="item-ic">' + it.icon + '</span><span>' + it.name + '</span><span class="item-d">' + (on ? '穿戴中' : '點一下穿上') + '</span></button>';
-          const can = Pal.wallet(kid.id) >= it.price;
-          return '<button class="item shop' + (can ? '' : ' locked') + '" data-buy="' + it.id + '"' + (can ? '' : ' disabled') + '><span class="item-ic">' + it.icon + '</span><span>' + it.name + '</span><span class="item-d">⭐ ' + it.price + (can ? ' 買' : '') + '</span></button>';
-        }).join('') + '</div>' +
+        ((p.owned || []).length ? '<div class="label">我買的裝備</div><div class="items">' + Pal.SHOP.filter(it => p.owned.includes(it.id)).map(it => itemBtn(it, true)).join('') + '</div>' : '') +
         '<div class="label">解鎖裝備（讓夥伴開心就能解鎖）</div><div class="items">' + Pal.ITEMS.map(it => itemBtn(it, n >= it.need, '再開心 ' + (it.need - n) + ' 次')).join('') + '</div>' +
         '<button class="btn" data-go="/kid/' + kid.id + '/palset?from=pal" style="margin-top:16px">換夥伴或顏色</button>' +
         '<button class="btn accent" id="palDone" style="margin-top:10px">好了</button></div>', { kid, noPal: true });
@@ -358,15 +355,39 @@
         const it = Pal.ALL.find(x => x.id === b.dataset.it); p.wear = p.wear || {};
         p.wear[it.slot] = p.wear[it.slot] === it.id ? '' : it.id; Pal.save(kid.id, p); draw();
       });
+      const wb = document.getElementById('water');
+      if (wb && !drank) wb.onclick = () => { Pal.drink(kid.id); draw('drink'); };
+      document.getElementById('palDone').onclick = () => go('/kid/' + kid.id);
+    }
+    draw();
+  }
+
+  // ---------- 星星商店（我的夥伴頁和右上角星星都能進來） ----------
+  function shopPage(kid) {
+    const p = Pal.get(kid.id);
+    if (!p) return go('/kid/' + kid.id + '/palset');
+    function draw(anim) {
+      const q = Pal.get(kid.id), w = q.wear || {}, have = Pal.wallet(kid.id);
+      render(top('星星商店', '/kid/' + kid.id + '/pal', starPill(kid)) +
+        '<div class="screen"><div class="shop-head"><div class="pal-preview ' + (Pal.isAnimal(q) ? 'is-cat' : '') + (anim ? ' ' + anim : '') + '">' + Pal.svg(q, 'happy') + '</div>' +
+        '<div><div class="shop-wallet">⭐ ' + have + '</div><div class="small muted">可以用的星星</div></div></div>' +
+        '<p class="small muted">用星星幫你的夥伴買新裝備！買東西不會影響特別貼紙喔。</p>' +
+        '<div class="items">' + Pal.SHOP.map(it => {
+          const own = (q.owned || []).includes(it.id), on = w[it.slot] === it.id, can = have >= it.price;
+          if (own) return '<button class="item' + (on ? ' on' : '') + '" data-wear="' + it.id + '"><span class="item-ic">' + it.icon + '</span><span>' + it.name + '</span><span class="item-d">' + (on ? '穿戴中' : '已經有了 · 點一下穿上') + '</span></button>';
+          return '<button class="item shop' + (can ? '' : ' locked') + '" data-buy="' + it.id + '"' + (can ? '' : ' disabled') + '><span class="item-ic">' + it.icon + '</span><span>' + it.name + '</span><span class="item-d">⭐ ' + it.price + (can ? ' 買' : ' · 還差 ' + (it.price - have)) + '</span></button>';
+        }).join('') + '</div>' +
+        '<button class="btn" data-go="/kid/' + kid.id + '/pal" style="margin-top:16px">回到我的夥伴</button></div>', { kid, noPal: true });
+      app.querySelectorAll('[data-wear]').forEach(b => b.onclick = () => {
+        const it = Pal.SHOP.find(x => x.id === b.dataset.wear), r = Pal.get(kid.id); r.wear = r.wear || {};
+        r.wear[it.slot] = r.wear[it.slot] === it.id ? '' : it.id; Pal.save(kid.id, r); draw();
+      });
       app.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
         const it = Pal.SHOP.find(x => x.id === b.dataset.buy);
         modal('要買' + it.name + '嗎？', '要用 ' + it.price + ' 顆星買「' + it.name + '」給你的夥伴。買了就會馬上穿上喔！', [
           { label: '⭐ 買！', cls: 'accent', fn: () => { if (Pal.buy(kid.id, it.id)) { draw('drink'); celebrate(it.icon, '你的夥伴有新裝備了：' + it.name + '！'); } } },
           { label: '再想想' }]);
       });
-      const wb = document.getElementById('water');
-      if (wb && !drank) wb.onclick = () => { Pal.drink(kid.id); draw('drink'); };
-      document.getElementById('palDone').onclick = () => go('/kid/' + kid.id);
     }
     draw();
   }
@@ -1215,6 +1236,7 @@
       if (p[2] === 'help') return kidHelp(kid);
       if (p[2] === 'stickers') return stickerBook(kid);
       if (p[2] === 'pal') return Pal.get(kid.id) ? palPage(kid) : palSet(kid);
+      if (p[2] === 'shop') return shopPage(kid);
       if (p[2] === 'palset') return palSet(kid, /from=pal/.test(query || ''));
       return kidHome(kid);
     }

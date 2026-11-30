@@ -24,12 +24,12 @@ window.Pal = (function () {
   ];
   // 星星商店：用星星買（不影響特別貼紙的計算）
   const SHOP = [
-    { id: 'bowtie', name: '領結', price: 10, slot: 'neck', icon: '🎗️' },
-    { id: 'flower', name: '小花', price: 12, slot: 'head', icon: '🌸' },
-    { id: 'wizard', name: '魔法帽', price: 15, slot: 'head', icon: '🧙' },
-    { id: 'helmet', name: '太空頭盔', price: 20, slot: 'head', icon: '👨‍🚀' },
-    { id: 'cape', name: '超人披風', price: 25, slot: 'cape', icon: '🦸' },
-    { id: 'dinohat', name: '恐龍帽', price: 30, slot: 'head', icon: '🦖' }
+    { id: 'bowtie', name: '領結', price: 50, slot: 'neck', icon: '🎗️' },
+    { id: 'flower', name: '小花', price: 60, slot: 'head', icon: '🌸' },
+    { id: 'wizard', name: '魔法帽', price: 80, slot: 'head', icon: '🧙' },
+    { id: 'helmet', name: '太空頭盔', price: 100, slot: 'head', icon: '👨‍🚀' },
+    { id: 'dinohat', name: '恐龍帽', price: 120, slot: 'head', icon: '🦖' },
+    { id: 'cape', name: '超人披風', price: 150, slot: 'cape', icon: '🦸' }
   ];
   // 免費裝備（一開始就能穿）；cat/stick 標示只給某種夥伴
   const FREE = [
