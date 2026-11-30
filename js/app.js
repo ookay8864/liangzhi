@@ -418,8 +418,8 @@
       const last = step === s.steps.length - 1;
       let starLine = '';
       if (isKid && !awarded[step] && !r.silly) {
-        awarded[step] = true; const n = own ? 2 : 1; earned += n; giveStars(kid, n);
-        starLine = '<div class="small star-line">' + (own ? '你自己想出答案，得到 2 顆星！' : '你認真想了一想，得到 1 顆星！') + '</div>';
+        awarded[step] = true; const n = 1; earned += n; giveStars(kid, n);
+        starLine = '<div class="small star-line">' + (own ? '你自己想出答案，得到 1 顆星！' : '你認真想了一想，得到 1 顆星！') + '</div>';
       }
       const speakText = (r.praise ? r.praise + '。' : '') + (r.result || '') + '。' + (r.feelings || []).map(f => f.who + '，' + f.text).join('。') + '。' + (r.think || '');
       let html = '<div class="steps3">' +
@@ -556,7 +556,7 @@
     if (!selected.length) selected = [versions[0].id];
     let msgs = [];
     let sillyCount = 0, record = null, busy = false, paused = false, summarizedAt = 0, saved = false, closed = false, chatStars = 0;
-    const CHAT_STAR_MAX = 3; // 每次聊天最多給 3 顆星
+    const CHAT_STAR_MAX = 2; // 每次聊天最多給 2 顆星
     const chatStar = () => { if (chatStars < CHAT_STAR_MAX) { chatStars++; giveStars(kid, 1); } };
     if (resumeId) {
       record = Store.records().find(r => r.id === resumeId) || null;
