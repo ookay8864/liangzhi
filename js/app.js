@@ -296,11 +296,90 @@
       '<button class="mood-today" id="moodToday">' + (tm ? '今天的心情：' + esc(tm.moodLabel) + ' <span class="muted small">點一下可以改</span>' : '🙂 選一下今天的心情') + '</button>' +
       '<button class="choice" data-go="/kid/' + kid.id + '/scenes"><span class="ic" style="background:#faeeda">🎲</span><span><div class="t">玩一玩</div><div class="d">選一張情境卡，看看你會怎麼做</div></span><span class="arrow">›</span></button>' +
       '<button class="choice" data-go="/kid/' + kid.id + '/talk"><span class="ic">💬</span><span><div class="t">說說我的煩惱</div><div class="d">' + esc(NAME) + '陪你一起想</div></span><span class="arrow">›</span></button>' +
+      '<button class="choice" data-go="/kid/' + kid.id + '/create"><span class="ic" style="background:#edf1fb">🎨</span><span><div class="t">畫出心裡的樣子</div><div class="d">練習把想像描述得更清楚</div></span><span class="arrow">›</span></button>' +
       '<button class="choice" data-go="/kid/' + kid.id + '/stickers"><span class="ic" style="background:#fbeaf0">📒</span><span><div class="t">我的貼紙冊</div><div class="d">已經收集 ' + n + ' 張</div></span><span class="arrow">›</span></button>' +
       '<button class="choice" data-go="/kid/' + kid.id + '/pal"><span class="ic pal-ic">' + (pal ? Pal.svg(pal, 'blank') : '🐾') + '</span><span><div class="t">' + (pal ? '我的夥伴' : '選一個小夥伴') + '</div><div class="d">' + (pal ? Pal.moodInfo(pal).short : '火柴人或小貓，陪你走來走去') + '</div></span><span class="arrow">›</span></button>' +
       '</div>', { kid });
     document.getElementById('moodToday').onclick = () => moodCheck(kid, true);
     if (!noAsk) setTimeout(() => { if (location.hash.replace(/^#/, '') === '/kid/' + kid.id) moodCheck(kid); }, 500);
+  }
+
+  const promptDetailPatterns = {
+    zh: [
+      /紅|红|橙|黃|黄|綠|绿|藍|蓝|紫|粉|黑|白|灰|棕|金色|銀|银|彩色/,
+      /大|小|高|矮|長|长|短|胖|瘦|巨大|迷你/,
+      /長毛|长毛|短毛|卷毛|直毛|斑點|斑点|條紋|条纹|尾巴|翅膀|角|耳朵|毛茸茸/,
+      /開心|开心|快樂|快乐|傷心|伤心|生氣|生气|害怕|可愛|可爱|溫柔|温柔|好奇|微笑|笑/,
+      /跑|跳|飛|飞|坐|躺|看|追|玩|走|游泳|爬|唱歌|揮手|挥手/,
+      /森林|海邊|海边|山上|公園|公园|房間|房间|天空|草地|花園|花园|城市|樹林|树林|沙灘|沙滩|海底|教室|街道|屋頂|屋顶|月球/,
+      /晴|雨|下雪|雪|晚上|早上|傍晚|日出|日落|春天|冬天|夜晚|陽光|阳光|天氣|天气/,
+      /風格|风格|卡通|水彩|漫畫|漫画|照片|寫實|写实|夢幻|梦幻|像素|黏土|粘土|剪紙|剪纸|油畫|油画/,
+    ],
+    en: [
+      /\b(red|orange|yellow|green|blue|purple|pink|black|white|gray|grey|brown|gold|colorful)\b/i,
+      /\b(big|small|tiny|huge|tall|short|long|wide|round|thin|fat)\b/i,
+      /\b(fur|fluffy|hair|spotted|striped|feathers|wings|tail|ears|horns|scales)\b/i,
+      /\b(happy|sad|angry|scared|curious|gentle|smiling|sleepy|brave)\b/i,
+      /\b(running|run|jumping|jump|flying|fly|sitting|sit|playing|play|chasing|swimming|waving|walking)\b/i,
+      /\b(forest|beach|mountain|park|room|sky|garden|city|woods|desert|ocean|lake|classroom|street|rooftop|space|moon|field|island|river|waterfall)\b/i,
+      /\b(sunny|rainy|snowy|rain|snow|night|morning|evening|sunset|sunrise|spring|winter|summer|autumn|windy)\b/i,
+      /\b(cartoon|watercolor|watercolour|comic|photo|realistic|dreamy|pixel|style|painting)\b/i
+    ]
+  };
+  function promptUsesLanguage(text, language) {
+    return language === 'en' ? /[a-z]/i.test(text) : /[\u3400-\u9fff]/.test(text);
+  }
+  function promptIsDetailed(text, language) {
+    const words = text.trim().split(/\s+/).filter(Boolean);
+    const cjk = (text.match(/[\u3400-\u9fff]/g) || []).length;
+    if (!promptUsesLanguage(text, language)) return false;
+    const enoughWords = language === 'en' ? words.length >= 12 : cjk >= 12;
+    const details = promptDetailPatterns[language].filter(pattern => pattern.test(text)).length;
+    return enoughWords && details >= 3;
+  }
+  function promptWorkshop(kid) {
+    render(top('畫出心裡的樣子', '/kid/' + kid.id) +
+      '<div class="screen"><div class="story prompt-intro">先想一想，你想畫一張圖，還是設計一個專屬小夥伴？</div>' +
+      '<button class="choice" data-prompt-kind="picture"><span class="ic" style="background:#edf1fb">🖼️</span><span><div class="t">畫一張圖</div><div class="d">可以是風景，也可以是你想到的畫面</div></span><span class="arrow">›</span></button>' +
+      '<button class="choice" data-prompt-kind="pal"><span class="ic" style="background:#fbeaf0">🐾</span><span><div class="t">設計一個小夥伴</div><div class="d">先練習描述，這一版還不能讓它動起來</div></span><span class="arrow">›</span></button>' +
+      '<div class="notice info">這是免費練習。描述和草稿只在這支手機上，不會送到 AI，也不會產生圖片費用。</div></div>', { kid });
+    app.querySelectorAll('[data-prompt-kind]').forEach(button => {
+      button.onclick = () => go('/kid/' + kid.id + '/create/' + button.dataset.promptKind);
+    });
+  }
+  function promptPractice(kid, kind, language, value) {
+    const isPal = kind === 'pal';
+    const placeholder = language === 'en' ? 'Write or dictate your idea in English...' : '用自己的話，描述你心裡想畫的樣子……';
+    const inputHint = language === 'en' ? 'Use your keyboard’s English dictation if you want to speak.' : '可以用手機鍵盤的聽寫功能，不用按麥克風。';
+    render(top('畫出心裡的樣子', '/kid/' + kid.id + '/create') +
+      '<div class="screen prompt-screen"><div class="prompt-kind">' + (isPal ? '🐾 設計一個小夥伴' : '🖼️ 畫一張圖') + '</div>' +
+      '<div class="prompt-lang"><button class="tab' + (language === 'zh' ? ' on' : '') + '" data-prompt-lang="zh">中文描述</button><button class="tab' + (language === 'en' ? ' on' : '') + '" data-prompt-lang="en">English</button></div>' +
+      '<p class="muted">' + (language === 'en' ? 'Try to describe the picture in your mind as clearly as you can.' : '試著把你心裡的畫面說清楚。你可以慢慢想，不用急。') + '</p>' +
+      '<textarea id="promptText" class="prompt-text" lang="' + (language === 'en' ? 'en' : 'zh') + '" aria-label="' + (language === 'en' ? 'Describe your picture or companion in English' : '描述你想畫的圖或小夥伴') + '" placeholder="' + placeholder + '">' + esc(value) + '</textarea>' +
+      '<div class="hint">' + inputHint + '</div>' +
+      '<button class="btn accent" id="promptCheck">' + (language === 'en' ? 'Check my description' : '確定，看看草稿') + '</button>' +
+      '<div id="promptFeedback" aria-live="polite"></div>' +
+      '<div class="notice info prompt-free">' + (language === 'en' ? 'Free practice only. This draft stays on this device and is not sent to an AI image service.' : '免費練習版：只在這支手機顯示簡單草稿，不會送到 AI，也不會產生圖片費用。') + '</div></div>', { kid });
+    app.querySelectorAll('[data-prompt-lang]').forEach(button => {
+      button.onclick = () => promptPractice(kid, kind, button.dataset.promptLang, document.getElementById('promptText').value);
+    });
+    document.getElementById('promptCheck').onclick = () => {
+      const text = document.getElementById('promptText').value.trim();
+      const feedback = document.getElementById('promptFeedback');
+      if (!promptUsesLanguage(text, language)) {
+        feedback.innerHTML = '<div class="notice prompt-nudge">' + (language === 'en'
+          ? 'Please describe your idea in English in this mode.'
+          : '請用中文描述你的想法。') + '</div>';
+        return;
+      }
+      if (!promptIsDetailed(text, language)) {
+        feedback.innerHTML = '<div class="notice prompt-nudge">' + (language === 'en'
+          ? 'I still need a clearer picture of what you imagine. Try describing it with more detail, then check again.'
+          : '我還不太看得見你心裡的畫面。試著把想要的樣子描述得更細、更具體，再看看吧。') + '</div>';
+        return;
+      }
+      feedback.innerHTML = '<div class="prompt-preview"><div class="prompt-preview-title">' + (language === 'en' ? 'Your description draft' : '你的描述草稿') + '</div><div class="prompt-preview-art" aria-hidden="true">' + (isPal ? '🐾' : '🖼️') + '</div><div class="prompt-preview-label">' + (language === 'en' ? 'A simple draft from your words' : '根據你的描述整理的簡單草稿') + '</div><blockquote>' + esc(text) + '</blockquote><div class="small muted">' + (language === 'en' ? 'This is a practice preview, not an AI-generated image.' : '這是練習預覽，不是 AI 生成的完整圖片。') + '</div></div>';
+    };
   }
 
   // 選夥伴（在選名字的首頁進來）：火柴人或小貓、顏色
@@ -1328,6 +1407,9 @@
       if (!p[1]) return kidPick();
       const kid = Store.kid(p[1]); if (!kid) return kidPick();
       if (!p[2]) return kidHome(kid);
+      if (p[2] === 'create') return p[3]
+        ? promptPractice(kid, p[3] === 'pal' ? 'pal' : 'picture', /lang=en/.test(query || '') ? 'en' : 'zh', '')
+        : promptWorkshop(kid);
       if (p[2] === 'scenes') return sceneList('kid', kid);
       if (p[2] === 'scene') return scenePlay('kid', kid, p[3]);
       if (p[2] === 'talk') return talk('kid', kid);

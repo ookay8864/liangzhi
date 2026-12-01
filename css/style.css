@@ -69,6 +69,20 @@ button { cursor: pointer; border: none; background: none; padding: 0; }
 .opt.picked { border-color: var(--accent); background: var(--accent-bg); }
 .result { background: var(--accent-bg); color: var(--accent-ink); border-radius: var(--radius); padding: 16px; margin-top: 14px; animation: up .3s ease; }
 .result .think { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(8,80,65,.15); font-weight: 600; }
+.prompt-intro { margin: 14px 0 16px; }
+.prompt-kind { display: inline-flex; padding: 7px 12px; border-radius: 20px; background: var(--accent-bg); color: var(--accent-ink); font-weight: 600; }
+.prompt-lang { display: flex; gap: 8px; margin: 14px 0 10px; }
+.prompt-screen > p { margin: 10px 0; }
+.prompt-text { display: block; width: 100%; min-height: 150px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); line-height: 1.6; resize: vertical; }
+.prompt-text:focus { outline: 2px solid rgba(15,110,86,.2); border-color: var(--accent); }
+.prompt-screen > .btn { margin-top: 14px; }
+.prompt-free { margin-top: 18px; }
+.prompt-nudge { margin: 14px 0 0; background: var(--gold-bg); color: #633806; }
+.prompt-preview { margin-top: 14px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); text-align: center; animation: up .3s ease; }
+.prompt-preview-title { font-weight: 600; }
+.prompt-preview-art { display: grid; place-items: center; width: 100%; min-height: 112px; margin: 12px 0; border-radius: 12px; background: linear-gradient(145deg, #f1f3fa, #f7efe5); font-size: 46px; }
+.prompt-preview-label { color: var(--muted); font-size: 13px; }
+.prompt-preview blockquote { margin: 12px 0; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--bg); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
 .progress { display: flex; gap: 6px; margin: 4px 0 16px; }
 .progress span { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
 .progress span.on { background: var(--accent); }
