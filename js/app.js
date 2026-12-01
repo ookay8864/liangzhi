@@ -341,8 +341,8 @@
     render(top('畫出心裡的樣子', '/kid/' + kid.id) +
       '<div class="screen"><div class="story prompt-intro">先想一想，你想畫一張圖，還是設計一個專屬小夥伴？</div>' +
       '<button class="choice" data-prompt-kind="picture"><span class="ic" style="background:#edf1fb">🖼️</span><span><div class="t">畫一張圖</div><div class="d">可以是風景，也可以是你想到的畫面</div></span><span class="arrow">›</span></button>' +
-      '<button class="choice" data-prompt-kind="pal"><span class="ic" style="background:#fbeaf0">🐾</span><span><div class="t">設計一個小夥伴</div><div class="d">先練習描述，這一版還不能讓它動起來</div></span><span class="arrow">›</span></button>' +
-      '<div class="notice info">這是免費練習。描述和草稿只在這支手機上，不會送到 AI，也不會產生圖片費用。</div></div>', { kid });
+      '<button class="choice" data-prompt-kind="pal"><span class="ic" style="background:#fbeaf0">🐾</span><span><div class="t">設計一個小夥伴</div><div class="d">可以生成一張小夥伴圖，暫時還不能讓它動起來</div></span><span class="arrow">›</span></button>' +
+      '<div class="notice info">按下「生成圖片」後，描述才會送到 AI 服務。每次生成會用一次家庭圖片次數；暫時不能生成時，請找爸爸媽媽。</div></div>', { kid });
     app.querySelectorAll('[data-prompt-kind]').forEach(button => {
       button.onclick = () => go('/kid/' + kid.id + '/create/' + button.dataset.promptKind);
     });
@@ -357,9 +357,11 @@
       '<p class="muted">' + (language === 'en' ? 'Try to describe the picture in your mind as clearly as you can.' : '試著把你心裡的畫面說清楚。你可以慢慢想，不用急。') + '</p>' +
       '<textarea id="promptText" class="prompt-text" lang="' + (language === 'en' ? 'en' : 'zh') + '" aria-label="' + (language === 'en' ? 'Describe your picture or companion in English' : '描述你想畫的圖或小夥伴') + '" placeholder="' + placeholder + '">' + esc(value) + '</textarea>' +
       '<div class="hint">' + inputHint + '</div>' +
-      '<button class="btn accent" id="promptCheck">' + (language === 'en' ? 'Check my description' : '確定，看看草稿') + '</button>' +
+      '<button class="btn accent" id="promptCheck">' + (language === 'en' ? 'Check my description' : '檢查描述') + '</button>' +
       '<div id="promptFeedback" aria-live="polite"></div>' +
-      '<div class="notice info prompt-free">' + (language === 'en' ? 'Free practice only. This draft stays on this device and is not sent to an AI image service.' : '免費練習版：只在這支手機顯示簡單草稿，不會送到 AI，也不會產生圖片費用。') + '</div></div>', { kid });
+      '<div class="notice info prompt-free">' + (language === 'en'
+        ? 'When you choose to generate, your description is sent to an AI service to draw the picture. Do not include your full name, address, or phone number. Each generation uses one family picture turn.'
+        : '按下生成後，你寫的描述會傳給 AI 服務來畫圖。請不要寫全名、住址或電話。每生成一次會用一次家庭圖片次數。') + '</div></div>', { kid });
     app.querySelectorAll('[data-prompt-lang]').forEach(button => {
       button.onclick = () => promptPractice(kid, kind, button.dataset.promptLang, document.getElementById('promptText').value);
     });
@@ -378,7 +380,44 @@
           : '我還不太看得見你心裡的畫面。試著把想要的樣子描述得更細、更具體，再看看吧。') + '</div>';
         return;
       }
-      feedback.innerHTML = '<div class="prompt-preview"><div class="prompt-preview-title">' + (language === 'en' ? 'Your description draft' : '你的描述草稿') + '</div><div class="prompt-preview-art" aria-hidden="true">' + (isPal ? '🐾' : '🖼️') + '</div><div class="prompt-preview-label">' + (language === 'en' ? 'A simple draft from your words' : '根據你的描述整理的簡單草稿') + '</div><blockquote>' + esc(text) + '</blockquote><div class="small muted">' + (language === 'en' ? 'This is a practice preview, not an AI-generated image.' : '這是練習預覽，不是 AI 生成的完整圖片。') + '</div></div>';
+      feedback.innerHTML = '<div class="prompt-preview"><div class="prompt-preview-title">' + (language === 'en' ? 'Your picture idea' : '你想畫的樣子') + '</div><div class="prompt-preview-art" aria-hidden="true">' + (isPal ? '🐾' : '🖼️') + '</div><blockquote>' + esc(text) + '</blockquote><button class="btn accent" id="generateImage">' + (language === 'en' ? 'Generate picture' : '生成圖片') + '</button><div class="small muted">' + (language === 'en' ? 'The picture will use a childlike crayon-drawing style.' : '圖片會固定使用可愛的兒童蠟筆手繪風格。') + '</div></div>';
+      document.getElementById('generateImage').onclick = async event => {
+        const button = event.currentTarget;
+        const settings = Store.settings();
+        button.disabled = true;
+        feedback.innerHTML = '<div class="notice info" role="status">' + (language === 'en' ? 'Turning your idea into a picture…' : '轉轉正在幫你畫，請等一下……') + '</div>';
+        try {
+          if (!settings.imageEndpoint || !settings.imageToken) throw new Error('not_configured');
+          const endpoint = new URL(settings.imageEndpoint);
+          if (endpoint.protocol !== 'https:' && !(endpoint.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(endpoint.hostname))) throw new Error('invalid_endpoint');
+          const response = await fetch(endpoint.href, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + settings.imageToken },
+            body: JSON.stringify({ prompt: text, language, kind: isPal ? 'pal' : 'picture' })
+          });
+          if (!response.ok) throw new Error(response.status === 429 ? 'limit_reached' : 'unavailable');
+          const result = await response.json();
+          const imageUrl = new URL(result.imageUrl);
+          if (imageUrl.protocol !== 'https:') throw new Error('invalid_image');
+          feedback.innerHTML = '<div class="prompt-preview"><div class="prompt-preview-title">' + (language === 'en' ? 'Your crayon picture' : '你的蠟筆畫') + '</div><img class="prompt-generated-image" id="generatedImage" referrerpolicy="no-referrer" alt="' + (language === 'en' ? 'Your generated crayon-style picture' : '根據你的描述生成的蠟筆風格圖片') + '"><div class="small muted">' + (language === 'en' ? 'Press and hold the picture to save it.' : '可以長按圖片，把它存到手機裡。') + '</div></div>';
+          document.getElementById('generatedImage').src = imageUrl.href;
+        } catch (error) {
+          feedback.innerHTML = '<div class="notice prompt-nudge">' + (language === 'en'
+            ? 'Picture making is temporarily unavailable. Please ask your parent for help.'
+            : '暫時不能生成，請找爸爸媽媽幫忙。') + '</div>';
+          if (settings.imageEndpoint && settings.imageToken) {
+            const today = new Date().toDateString();
+            const noticeKey = 'imageGenerationNotice_' + kid.id;
+            if (Store.get(noticeKey, '') !== today) {
+              const parentMessage = error && error.message === 'limit_reached'
+                ? '網站設定的生圖次數上限已到，圖片功能已停止；若要繼續，請先檢查預算。'
+                : '生圖服務目前無法使用，請檢查後端與百煉額度。';
+              const sent = await Notify.post('**【畫圖功能通知】**\\n> ' + kid.name + '：' + parentMessage + ' 通知沒有附上孩子寫的描述內容。');
+              if (sent) Store.set(noticeKey, today);
+            }
+          }
+        }
+      };
     };
   }
 
@@ -1282,6 +1321,12 @@
       '<div class="field"><label>DeepSeek API 金鑰</label><input id="key" type="password" value="' + esc(s.apiKey) + '" placeholder="sk-..." autocomplete="off"><div class="help">在 platform.deepseek.com 申請，只存在這支手機上。</div></div>' +
       '<button class="btn ghost" id="testAI">測試 AI 連線</button>' +
 
+      '<div class="label">AI 畫圖服務</div>' +
+      '<div class="field"><label>後端網址</label><input id="imageEndpoint" type="url" value="' + esc(s.imageEndpoint) + '" placeholder="https://你的函數網址/generate" autocomplete="off"><div class="help">部署好後端後再填，網址要以 /generate 結尾。不要把百煉 API 金鑰填在這裡。</div></div>' +
+      '<div class="field"><label>家長服務通行碼</label><input id="imageToken" type="password" value="' + esc(s.imageToken) + '" autocomplete="off"><div class="help">只存在這支手機，並須與後端的 IMAGE_ACCESS_TOKEN 相同。孩子使用的手機也要在家長專區填入同一組。</div></div>' +
+      '<button class="btn ghost" id="newImageToken">產生安全通行碼</button><button class="btn ghost" id="copyImageToken" style="margin-top:8px">複製通行碼</button>' +
+      '<div class="help small muted">通行碼只用來呼叫你自己的後端，不是百煉金鑰。請勿貼到公開地方；若外洩，可在後端更換並同步更新各手機。</div>' +
+
       '<div class="label">企業微信通知</div>' +
       '<div class="field"><label>消息推送網址（Webhook）</label><input id="hook" type="password" value="' + esc(s.webhook) + '" placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..." autocomplete="off"><div class="help">通知只會寫「誰有新紀錄」，不會寫出內容。點通知裡的連結並輸入家長密碼才看得到。</div></div>' +
       '<div class="switch"><span>開啟通知</span><input type="checkbox" id="notifyOn"' + (s.notifyOn ? ' checked' : '') + '></div>' +
@@ -1308,11 +1353,30 @@
       Store.setKids(k);
       Store.saveSettings(Object.assign(Store.settings(), {
         apiKey: document.getElementById('key').value.trim(), webhook: document.getElementById('hook').value.trim(),
+        imageEndpoint: document.getElementById('imageEndpoint').value.trim(), imageToken: document.getElementById('imageToken').value.trim(),
         notifyOn: document.getElementById('notifyOn').checked, summaryHour: +document.getElementById('hour').value,
         deviceMode: segVal('deviceMode'), kidScript: segVal('kidScript'), adultScript: segVal('adultScript'), speechRate: +segVal('speechRate'), voiceName: document.getElementById('voiceSel').value
       }));
     }
     document.getElementById('save').onclick = () => { collect(); toast('已儲存'); parentSettings(); };
+    document.getElementById('newImageToken').onclick = () => {
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      const binary = Array.from(bytes, value => String.fromCharCode(value)).join('');
+      document.getElementById('imageToken').value = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      collect();
+      toast('已產生並儲存通行碼，請複製到後端設定');
+    };
+    document.getElementById('copyImageToken').onclick = async () => {
+      collect();
+      const token = Store.settings().imageToken;
+      if (!token) return toast('請先產生通行碼');
+      try {
+        await navigator.clipboard.writeText(token);
+        toast('通行碼已複製');
+      } catch (error) {
+        toast('無法自動複製，請確認 Safari 的剪貼簿權限');
+      }
+    };
     document.getElementById('addKid').onclick = () => {
       collect(); const k = Store.kids(); const colors = ['#534AB7', '#D4537E', '#185FA5', '#BA7517'];
       k.push({ id: 'k' + Store.uid(), name: '孩子' + (k.length + 1), color: colors[k.length % colors.length], pinyin: false });

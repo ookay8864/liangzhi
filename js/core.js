@@ -22,7 +22,8 @@ window.Store = (function () {
     kid(id) { return this.kids().find(k => k.id === id); },
     settings() {
       return Object.assign({ apiKey: '', webhook: '', summaryHour: CONFIG.summaryHour, notifyOn: true,
-        kidScript: 'hans', adultScript: 'hant', deviceMode: 'normal', speechRate: 1, voiceName: '' }, get('settings', {}));
+        kidScript: 'hans', adultScript: 'hant', deviceMode: 'normal', speechRate: 1, voiceName: '',
+        imageEndpoint: '', imageToken: '' }, get('settings', {}));
     },
     saveSettings(s) { set('settings', s); },
     records() { return get('records', []); },

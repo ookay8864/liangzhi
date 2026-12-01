@@ -83,6 +83,7 @@ button { cursor: pointer; border: none; background: none; padding: 0; }
 .prompt-preview-art { display: grid; place-items: center; width: 100%; min-height: 112px; margin: 12px 0; border-radius: 12px; background: linear-gradient(145deg, #f1f3fa, #f7efe5); font-size: 46px; }
 .prompt-preview-label { color: var(--muted); font-size: 13px; }
 .prompt-preview blockquote { margin: 12px 0; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--bg); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+.prompt-generated-image { display: block; width: 100%; max-height: 65vh; margin: 12px auto; object-fit: contain; border-radius: 12px; background: var(--bg); }
 .progress { display: flex; gap: 6px; margin: 4px 0 16px; }
 .progress span { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
 .progress span.on { background: var(--accent); }
